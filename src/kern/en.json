@@ -518,5 +518,13 @@
   "Nach Kartentyp": "By card type",
   "Combos werden gesucht …": "Looking for combos …",
   "Die Combos ließen sich nicht abrufen.": "The combos could not be loaded.",
-  "Noch einmal versuchen": "Try again"
+  "Noch einmal versuchen": "Try again",
+  "Es fehlt noch 1 Karte": "1 card missing",
+  "Es fehlen noch {0} Karten": "{0} cards missing",
+  "1 Karte zu viel": "1 card too many",
+  "{0} Karten zu viel": "{0} cards too many",
+  "Karten tauschen?": "Swap cards?",
+  "Raus": "Out",
+  "Rein": "In",
+  "Nicht mehr im Deck: {0}": "No longer in the deck: {0}"
 }

@@ -165,6 +165,11 @@ input.titel:hover, input.titel:focus { border-color: var(--linie); background: v
 .filter .umschalter button { padding: 6px 12px; }
 button:disabled:hover { border-color: var(--linie); }
 
+.zaehlleiste { position: sticky; top: -24px; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; margin-bottom: 6px; background: var(--grund); }
+.zaehlleiste p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 14px; }
+.zaehlleiste strong { font: 600 19px/1.2 var(--zahl); font-variant-numeric: tabular-nums; }
+.zaehlleiste .umschalter { margin: 0; flex: none; }
+
 /* Sammlung nach Kartentyp */
 .sprung { position: sticky; top: -24px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; background: var(--grund); }
 .sprung button { padding: 4px 11px; font-size: 14px; }
@@ -220,10 +225,20 @@ button:disabled:hover { border-color: var(--linie); }
 .soll { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
 .werteliste div { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; border-bottom: 1px solid var(--linie); font-size: 14px; }
 .werteliste dd { font: 600 15px var(--zahl); }
-.vorschlaege li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linie); align-items: start; }
+.vorschlaege li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--linie); align-items: start; }
 .vorschlaege li.drin { opacity: 0.6; }
 .minibild { padding: 0; border: 0; background: none; line-height: 0; }
-.minibild img { width: 46px; border-radius: 3px; }
+.minibild img, .minibild .bildersatz { width: 88px; min-height: 123px; border-radius: 5px; }
+.minibild small { text-align: center; line-height: 1.5; }
+.minibild.raus img, .tauschfrage .raus img { filter: saturate(0.45) brightness(0.75); }
+.paar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.paar.viele img, .paar.viele .bildersatz { width: 60px; min-height: 84px; }
+.pfeil { color: var(--leise); font-size: 20px; }
+.worte { grid-column: 1 / -1; }
+.tauschfrage { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.tauschfrage figure { margin: 0; flex: 0 1 210px; min-width: 0; align-self: start; }
+.tauschfrage img, .tauschfrage .bildersatz { width: 100%; aspect-ratio: 63 / 88; border-radius: 10px; display: block; margin-bottom: 8px; }
+.tauschfrage .weg { opacity: 0.45; }
 .aktion { display: grid; gap: 6px; justify-items: end; font-variant-numeric: tabular-nums; font-size: 14px; }
 .aktion button { padding: 3px 10px; }
 .kombo { font-size: 13px; color: var(--warn); }

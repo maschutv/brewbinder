@@ -516,10 +516,12 @@ class Deckbauer {
 
   // ---------- Ausgabe ----------
 
+  /** ersetzt: alle Karten, die für den Vorschlag weichen, als [{ karte, name, druck, anzahl }] */
   vorschlagAnsicht(v) {
+    const weichen = Map.groupBy(v.ersetztAlle ?? (v.ersetzt ? [v.ersetzt] : []), (k) => k);
     return {
       karte: v.karte.id, name: v.karte.name, druck: v.karte.druck, typ: v.karte.typ, kosten: v.karte.kosten, mw: v.karte.mw, preis: v.karte.eur, anzahl: v.anzahl,
-      ersetzt: v.ersetzt ? { karte: v.ersetzt.id, name: v.ersetzt.name } : null, grund: v.grund, kombo: v.kombo ?? null, rollen: v.karte.rollen, land: Boolean(v.land), side: Boolean(v.side), gc: v.karte.gc, eingebaut: Boolean(v.eingebaut),
+      ersetzt: [...weichen].map(([k, l]) => ({ karte: k.id, name: k.name, druck: k.druck, anzahl: l.length })), grund: v.grund, kombo: v.kombo ?? null, rollen: v.karte.rollen, land: Boolean(v.land), side: Boolean(v.side), gc: v.karte.gc, eingebaut: Boolean(v.eingebaut),
     };
   }
 

@@ -1,7 +1,7 @@
 // Die Arbeitsfläche für ein Deck. Wird für gespeicherte Decks und für frische Entwürfe aus dem Deckbauer benutzt.
 
 import { tr, GEBIET } from './sprache.js';
-import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl } from './basis.js';
+import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige } from './basis.js';
 import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
 import { zeigeDetail } from './detail.js';
 import { oeffneAusgabewechsel } from './druckwahl.js';
@@ -96,6 +96,22 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     return h('div', { class: 'decksuche' }, feld, h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { nurSammlung = e.target.checked; los(feld.value); } }), tr('nur aus meiner Sammlung')), liste);
   }
 
+  /** Zählt Maindeck samt Commander. Commander-Formate brauchen genau diese Zahl, alle anderen mindestens. */
+  const kartenzahl = () => {
+    const { groesse, kommandeur } = zustand.format(deck.format);
+    const n = summe(deck.karten.filter((k) => k.zone === 'haupt' || k.zone === 'kommandeur'));
+    return { n, groesse, fehlen: Math.max(0, groesse - n), zuViel: kommandeur ? Math.max(0, n - groesse) : 0 };
+  };
+  const zaehlleiste = () => {
+    const { n, groesse, fehlen, zuViel } = kartenzahl();
+    const neben = [['side', 'Sideboard'], ['vielleicht', 'Maybeboard']].map(([z, t]) => [summe(deck.karten.filter((k) => k.zone === z)), t]).filter(([m]) => m);
+    return h('div', { class: 'zaehlleiste' },
+      h('p', { role: 'status' }, h('strong', {}, n > groesse && !zuViel ? mehrzahl(n, tr('Karte'), tr('Karten')) : tr`${n} von ${groesse} Karten`),
+        fehlen > 0 && h('span', { class: 'warn' }, fehlen === 1 ? tr('Es fehlt noch 1 Karte') : tr`Es fehlen noch ${fehlen} Karten`), zuViel > 0 && h('span', { class: 'warn' }, zuViel === 1 ? tr('1 Karte zu viel') : tr`${zuViel} Karten zu viel`),
+        neben.map(([m, t]) => h('span', { class: 'leise' }, `${t}: ${m}`))),
+      h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Darstellung') }, [['liste', tr('Liste')], ['bilder', tr('Bilder')]].map(([w, t]) => h('button', { 'aria-pressed': String(darstellung === w), onclick: () => { darstellung = w; zeichneLinks(); } }, t))));
+  };
+
   const inhaltLinks = h('div');
   function zeichneLinks() {
     const zone = (z) => deck.karten.filter((k) => k.zone === z);
@@ -103,15 +119,17 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     const nachGruppe = Map.groupBy(haupt, gruppe);
     const fehlend = deck.karten.filter((k) => k.fehlt && k.zone !== 'vielleicht');
     const kosten = fehlend.reduce((s, k) => s + (k.preis ?? 0) * k.fehlt, 0);
-    setze(inhaltLinks,
-      h('div', { class: `pruefung ${deck.fehler.length ? 'warn' : 'gut'}` }, deck.fehler.length
-        ? [h('strong', {}, tr('Noch nicht spielbereit')), h('ul', {}, deck.fehler.slice(0, 8).map((f) => h('li', {}, f)), deck.fehler.length > 8 && h('li', {}, tr`und ${deck.fehler.length - 8} weitere`))]
-        : h('strong', {}, `Legal in ${zustand.format(deck.format).name}`),
+    const { fehlen, zuViel } = kartenzahl();
+    const fehler = fehlen || zuViel ? deck.fehler.slice(1) : deck.fehler; // Die Kartenzahl ist immer der erste Punkt und steht schon in der Zählleiste.
+    const legal = !deck.fehler.length;
+    setze(inhaltLinks, zaehlleiste(),
+      (legal || fehler.length > 0 || fehlend.length > 0) && h('div', { class: `pruefung ${legal ? 'gut' : 'warn'}` }, fehler.length
+        ? [h('strong', {}, tr('Noch nicht spielbereit')), h('ul', {}, fehler.slice(0, 8).map((f) => h('li', {}, f)), fehler.length > 8 && h('li', {}, tr`und ${fehler.length - 8} weitere`))]
+        : legal && h('strong', {}, `Legal in ${zustand.format(deck.format).name}`),
       fehlend.length > 0 && h('p', {}, tr`${mehrzahl(fehlend.reduce((s, k) => s + k.fehlt, 0), tr('Karte fehlt'), tr('Karten fehlen'))} in deiner Sammlung, zusammen ca. ${euro(kosten)}. `, h('button', { class: 'link', onclick: () => versuche(async () => {
         await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.name}`).join('\n'));
         melde(tr('Einkaufsliste kopiert. Du kannst sie bei Cardmarket als Wunschliste einfügen.'), 'gut');
       }) }, tr('Einkaufsliste kopieren')))),
-      h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Darstellung') }, [['liste', tr('Liste')], ['bilder', tr('Bilder')]].map(([w, t]) => h('button', { 'aria-pressed': String(darstellung === w), onclick: () => { darstellung = w; zeichneLinks(); } }, t))),
       block('Commander', zone('kommandeur')),
       ...GRUPPEN.map(([, t]) => t).concat(tr('Weitere')).map((t) => block(t, nachGruppe.get(t) ?? [])).filter(Boolean),
       block('Sideboard', zone('side')) || '', block('Maybeboard', zone('vielleicht')) || '',
@@ -147,35 +165,61 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       deck.analyse?.gameChanger.length > 0 && [h('h3', {}, 'Game Changer'), h('p', {}, deck.analyse.gameChanger.join(', '))]);
   }
 
+  const exemplare = (karte, zone) => summe(deck.karten.filter((k) => k.karte === karte && k.zone === zone));
+  const zielzone = (v) => (v.side ? 'side' : 'haupt');
+  /** Die ersetzten Karten in der Ausgabe, die im Deck steckt. Das bleibt so, auch wenn sie es später verlassen. */
+  const ausgabeImDeck = (e) => ({ ...e, druck: deck.karten.find((k) => k.karte === e.karte && k.zone === 'haupt')?.druck ?? e.druck });
+  /** Merkt sich, ab wie vielen Exemplaren ein Vorschlag umgesetzt ist. Ob er es ist, sagt dann immer das Deck selbst. */
+  const mitZiel = (v) => ({ ...v, ersetzt: v.ersetzt.map(ausgabeImDeck), ziel: exemplare(v.karte, zielzone(v)) + (v.eingebaut ? 0 : v.anzahl) });
+  const imDeck = (v) => exemplare(v.karte, zielzone(v)) >= v.ziel;
+  if (vorschlaege) vorschlaege = { ...vorschlaege, kaufen: vorschlaege.kaufen.map(mitZiel) };
+  const mitAnzahl = (n, name) => (n > 1 ? `${n}× ${name}` : name);
+
+  const frageTausch = (v, raus) => {
+    const seite = (art, titel, druck, text) => h('figure', { class: art }, kartenbild(druck, text, { sofort: true }), h('figcaption', {}, h('small', {}, titel), text));
+    const weg = raus.filter((r) => !r.da);
+    return bestaetige(tr('Karten tauschen?'), [
+      h('div', { class: 'tauschfrage' }, raus.map((r) => seite(r.da ? 'raus' : 'raus weg', tr('Raus'), r.druck, mitAnzahl(r.da, r.name))), h('span', { class: 'pfeil', 'aria-hidden': 'true' }, '→'), seite('rein', tr('Rein'), v.druck, mitAnzahl(v.anzahl, v.name))),
+      weg.length > 0 && h('p', { class: 'leise' }, tr`Nicht mehr im Deck: ${weg.map((r) => r.name).join(', ')}`),
+    ], tr('Tauschen'), 'haupt');
+  };
   const tausche = async (v) => {
+    const raus = v.ersetzt.map((r) => ({ ...r, da: Math.min(r.anzahl, exemplare(r.karte, 'haupt')) }));
+    if (raus.length && !(await frageTausch(v, raus))) return;
     const karten = deck.karten.map((k) => ({ ...k }));
-    let offenZahl = v.anzahl;
-    if (!v.side && v.ersetzt) {
-      // Erst die genannte Karte weichen lassen; reicht das nicht, entscheidet der Nutzer über den Rest.
-      const raus = karten.find((k) => k.karte === v.ersetzt.karte && k.zone === 'haupt');
-      const n = Math.min(offenZahl, raus?.anzahl ?? 0);
-      if (raus) raus.anzahl -= n;
-      offenZahl -= n;
+    const zone = zielzone(v);
+    for (const r of raus) {
+      let offen = r.da;
+      for (const k of karten.filter((x) => x.karte === r.karte && x.zone === 'haupt')) {
+        const n = Math.min(offen, k.anzahl);
+        k.anzahl -= n;
+        offen -= n;
+      }
     }
-    const zone = v.side ? 'side' : 'haupt';
     const da = karten.find((k) => k.karte === v.karte && k.zone === zone);
     if (da) da.anzahl += v.anzahl;
     else karten.push({ karte: v.karte, anzahl: v.anzahl, zone });
     gruende.set(v.karte, v.grund);
-    v.eingebaut = true;
-    if (await uebernimm(karten.filter((k) => k.anzahl > 0))) melde(offenZahl && !v.side ? tr`${v.name} ist drin. Entferne noch ${mehrzahl(offenZahl, tr('Karte'), tr('Karten'))}.` : tr`${v.name} ist im Deck.`, 'gut');
-    else v.eingebaut = false;
+    if (!(await uebernimm(karten.filter((k) => k.anzahl > 0)))) return;
+    const { n, groesse } = kartenzahl();
+    const zuViel = v.side ? 0 : Math.max(0, Math.min(v.anzahl - raus.reduce((s, r) => s + r.da, 0), n - groesse));
+    melde(zuViel ? tr`${v.name} ist drin. Entferne noch ${mehrzahl(zuViel, tr('Karte'), tr('Karten'))}.` : tr`${v.name} ist im Deck.`, 'gut');
   };
-  const vorschlagZeile = (v) => h('li', { class: v.eingebaut ? 'drin' : '' },
-    mitVorschau(h('button', { class: 'minibild', 'aria-label': tr`${v.name} ansehen`, onclick: () => zeigeDetail(v.karte) }, kartenbild(v.druck, v.name, { groesse: 'thumb' })), v.druck),
-    h('div', {}, h('strong', {}, v.anzahl > 1 ? `${v.anzahl}× ${v.name}` : v.name), v.kombo && h('p', { class: 'kombo' }, v.kombo), v.grund && h('small', {}, v.grund), v.ersetzt && h('small', {}, tr`statt ${v.ersetzt.name}`)),
-    h('div', { class: 'aktion' }, h('span', {}, v.ausSammlung ? tr('vorhanden') : euro(v.preis === null ? null : v.preis * v.anzahl)), v.eingebaut ? h('span', { class: 'marke gut' }, tr('im Deck')) : h('button', { onclick: () => tausche(v) }, v.ersetzt ? tr('Tauschen') : tr('Einbauen'))));
+  const vorschlagZeile = (v) => {
+    const drin = imDeck(v);
+    const bild = (art, titel, { karte, druck, name }) => mitVorschau(h('button', { class: `minibild ${art}`, 'aria-label': tr`${name} ansehen`, onclick: () => { verbergeVorschau(); zeigeDetail(karte, { druck }); } }, kartenbild(druck, name), titel && h('small', {}, titel)), druck);
+    const tausch = v.ersetzt.length > 0;
+    return h('li', { class: drin ? 'drin' : '' },
+      h('div', { class: `paar ${v.ersetzt.length > 1 ? 'viele' : ''}` }, v.ersetzt.map((r) => bild('raus', tr('Raus'), r)), tausch && h('span', { class: 'pfeil', 'aria-hidden': 'true' }, '→'), bild('rein', tausch && tr('Rein'), v)),
+      h('div', { class: 'aktion' }, h('span', {}, v.ausSammlung ? tr('vorhanden') : euro(v.preis === null ? null : v.preis * v.anzahl)), drin ? h('span', { class: 'marke gut' }, tr('im Deck')) : h('button', { onclick: () => tausche(v) }, tausch ? tr('Tauschen') : tr('Einbauen'))),
+      h('div', { class: 'worte' }, h('strong', {}, mitAnzahl(v.anzahl, v.name)), tausch && h('small', {}, tr`statt ${v.ersetzt.map((r) => mitAnzahl(r.anzahl, r.name)).join(', ')}`), v.kombo && h('p', { class: 'kombo' }, v.kombo), v.grund && h('small', {}, v.grund)));
+  };
 
   function vorschlagsliste() {
     const berechne = h('button', { class: vorschlaege ? '' : 'haupt', onclick: async () => {
       setze(rechtsInhalt, warteAnzeige(tr('Vorschläge werden berechnet …')));
       const r = await versuche(() => mtg.dienst('deckVorschlaege', { id: deck.id, format: deck.format, karten: deckEintraege(deck.karten) }));
-      if (r) vorschlaege = { kaufen: r.kaufen, ausSammlung: r.ausSammlung.map((v) => ({ ...v, ausSammlung: true })), hinweise: r.hinweise };
+      if (r) vorschlaege = { kaufen: r.kaufen.map(mitZiel), ausSammlung: r.ausSammlung.map((v) => mitZiel({ ...v, ausSammlung: true })), hinweise: r.hinweise };
       zeichneRechts();
     } }, vorschlaege ? tr('Für den aktuellen Stand neu berechnen') : tr('Vorschläge berechnen'));
     if (!vorschlaege) return h('div', {}, h('p', {}, tr('Vergleicht dein Deck mit echten Decks und zeigt, welche Karten es besser machen: zuerst aus deiner Sammlung, dann zum Kaufen.')), berechne);

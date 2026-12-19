@@ -114,28 +114,30 @@ export function dialog(titel, inhalt, { breit = false, beimSchliessen = null } =
 }
 
 /** Sicherheitsfrage; liefert true bei Bestätigung. */
-export function bestaetige(titel, text, knopf) {
+export function bestaetige(titel, inhalt, knopf, art = 'gefahr') {
   return new Promise((antwort) => {
     let ja = false;
-    const d = dialog(titel, h('div', { class: 'inhalt' }, h('p', {}, text), h('div', { class: 'knoepfe' },
+    const d = dialog(titel, h('div', { class: 'inhalt' }, typeof inhalt === 'string' ? h('p', {}, inhalt) : inhalt, h('div', { class: 'knoepfe' },
       h('button', { onclick: () => d.zu() }, tr('Abbrechen')),
-      h('button', { class: 'gefahr', onclick: () => { ja = true; d.zu(); } }, knopf))), { beimSchliessen: () => antwort(ja) });
+      h('button', { class: art, onclick: () => { ja = true; d.zu(); } }, knopf))), { beimSchliessen: () => antwort(ja) });
   });
 }
 
 /** Zeigt beim Überfahren eines Elements das Kartenbild neben dem Mauszeiger. */
 export function mitVorschau(el, druck) {
   const bild = document.getElementById('vorschau');
-  el.addEventListener('mouseenter', () => {
-    bild.src = bildAdresse(druck, 'display');
-    bild.hidden = false;
-  });
-  el.addEventListener('mousemove', (e) => {
+  const folge = (e) => {
     const b = 300;
     const hoehe = 418;
     bild.style.left = `${e.clientX + 24 + b > innerWidth ? e.clientX - b - 24 : e.clientX + 24}px`;
     bild.style.top = `${Math.max(8, Math.min(innerHeight - hoehe - 8, e.clientY - hoehe / 2))}px`;
+  };
+  el.addEventListener('mouseenter', (e) => {
+    bild.src = bildAdresse(druck, 'display');
+    folge(e);
+    bild.hidden = false;
   });
+  el.addEventListener('mousemove', folge);
   el.addEventListener('mouseleave', () => (bild.hidden = true));
   return el;
 }
