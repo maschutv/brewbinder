@@ -1,7 +1,7 @@
 {
   "name": "brewbinder",
   "productName": "Brewbinder",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Magic-Sammlung mit Bildern, Deckverwaltung und Deckbauer",
   "main": "main.js",
   "private": true,
@@ -23,6 +23,9 @@
       "ui/**/*",
       "build/icon.ico",
       "package.json"
+    ],
+    "extraResources": [
+      "neues.json"
     ],
     "asar": true,
     "directories": {

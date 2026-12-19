@@ -34,7 +34,7 @@ Texte der Oberfläche stehen auf Deutsch im Quelltext und laufen durch `tr(…)`
 
 ## Neue Version veröffentlichen
 
-1. Version in `package.json` und `package-lock.json` erhöhen und in `CHANGELOG.md` oben einen Abschnitt `## <Version>` ergänzen.
+1. Version in `package.json` und `package-lock.json` erhöhen und in `neues.json` oben einen Eintrag mit kurzen Sätzen auf Deutsch und Englisch ergänzen. Die App zeigt ihn vor und nach dem Update, GitHub bei der Veröffentlichung.
 2. Änderungen hochladen und einen Tag setzen: `git tag v<Version>` und `git push origin main v<Version>`.
 3. GitHub testet, baut das ZIP und veröffentlicht es (`.github/workflows/release.yml`). Installierte Apps finden es beim nächsten Start oder innerhalb von sechs Stunden.
 

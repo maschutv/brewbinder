@@ -6,7 +6,7 @@ import { zustand } from './zustand.js';
 import { zeigeSammlung } from './sammlung.js';
 import { zeigeDecks, zeigeDeck } from './decks.js';
 import { zeigeBauer } from './bauer.js';
-import { zeigeUeber } from './ueber.js';
+import { zeigeUeber, zeigeNeues } from './ueber.js';
 import { schliesseDetail } from './detail.js';
 
 const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, bauer: zeigeBauer };
@@ -57,10 +57,12 @@ function zeigeErsteinrichtung() {
 }
 
 function zeigeUpdate(stand) {
+  document.dispatchEvent(new CustomEvent('update-stand', { detail: stand }));
   setze(document.getElementById('update'),
     stand.art === 'laedt' && h('small', {}, tr`Update ${stand.version} wird geladen: ${stand.prozent} %`),
     stand.art === 'bereit' && [
       h('small', {}, tr`Version ${stand.version} ist bereit.`),
+      h('button', { class: 'link', onclick: () => versuche(() => zeigeNeues('update')) }, tr('Was ist neu?')),
       h('button', { class: 'haupt', onclick: () => versuche(mtg.updateNeustart), title: tr('Sonst wird sie beim nächsten Schließen eingespielt.') }, tr('Jetzt neu starten')),
     ]);
 }
@@ -89,4 +91,4 @@ uebersetzeSeite();
 zeigeSprachwahl();
 mtg.beiUpdate(zeigeUpdate);
 versuche(async () => zeigeUpdate(await mtg.updateStand()));
-versuche(starte);
+versuche(starte).then(() => versuche(() => zeigeNeues('einmal')));

@@ -59,9 +59,10 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
 
   // ---------- linke Seite: Karten ----------
 
+  const zaehler = (k) => h('span', { class: 'zaehler' }, h('button', { 'aria-label': tr`${k.name}: eine weniger`, onclick: () => aendere(k, -1) }, '−'), h('span', {}, k.anzahl), h('button', { 'aria-label': tr`${k.name}: eine mehr`, onclick: () => aendere(k, 1) }, '+'));
   const zeile = (k) => {
     const el = h('div', { class: `deckzeile ${k.fehlt ? 'fehlt' : ''}` },
-      h('span', { class: 'zaehler' }, h('button', { 'aria-label': tr`${k.name}: eine weniger`, onclick: () => aendere(k, -1) }, '−'), h('span', {}, k.anzahl), h('button', { 'aria-label': tr`${k.name}: eine mehr`, onclick: () => aendere(k, 1) }, '+')),
+      zaehler(k),
       mitVorschau(h('button', { class: 'kartenname', onclick: () => zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }) }, h('span', {}, k.name), gruende.has(k.karte) && h('small', {}, gruende.get(k.karte))), k.druck),
       k.fehlt > 0 ? h('span', { class: 'marke warn', title: tr`Davon besitzt du ${k.besitz}` }, tr`fehlt ${k.fehlt}× · ${euro(k.preis)}`) : k.woanders > 0 && k.besitz - k.woanders < k.anzahl ? h('span', { class: 'marke', title: tr`Steckt in: ${k.orte.join(', ')}` }, k.orte.length === 1 ? tr`in „${k.orte[0]}“` : tr`in ${k.orte.length} Decks`) : null,
       h('button', { class: `ausgabe ${k.foil !== 'normal' ? 'foiltext' : ''}`, title: tr`${k.setName}, Nr. ${k.nr}\nEdition, Artwork oder Foil ändern`, onclick: () => wechsleAusgabe(k) }, `${k.set.toUpperCase()}${k.foil === 'normal' ? '' : k.foil === 'foil' ? ' Foil' : ' Etched'}`),
@@ -69,9 +70,9 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       h('select', { class: 'zone', 'aria-label': tr`${k.name} verschieben`, onchange: (e) => verschiebe(k, e.target.value) }, zonen().map(([z, t]) => h('option', { value: z, selected: z === k.zone }, t))));
     return el;
   };
-  const kachel = (k) => mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }); } },
-    h('span', { class: 'bild' }, kartenbild(k.druck, k.name), k.anzahl > 1 && h('span', { class: 'anzahl' }, `×${k.anzahl}`),
-      k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck);
+  const kachel = (k) => h('div', { class: 'deckkachel' }, mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }); } },
+    h('span', { class: 'bild' }, kartenbild(k.druck, k.name),
+      k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck), zaehler(k));
   const zonen = () => {
     const f = zustand.format(deck.format);
     return [f.kommandeur && ['kommandeur', 'Commander'], ['haupt', tr('Maindeck')], f.side !== 0 && ['side', 'Sideboard'], ['vielleicht', 'Maybeboard']].filter(Boolean);

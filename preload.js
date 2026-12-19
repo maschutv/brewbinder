@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('mtg', {
   setzeSprache: (s) => rufe('sprache-setzen', s),
   kopieren: (text) => rufe('kopieren', text),
   link: (adresse) => rufe('link', adresse),
+  neues: (art) => rufe('neues', art),
   updateStand: () => rufe('update-stand'),
   updateSuchen: () => rufe('update-suchen'),
   updateNeustart: () => rufe('update-neustart'),

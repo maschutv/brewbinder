@@ -62,6 +62,12 @@ select { max-width: 210px; }
 #datenstand { display: grid; gap: 8px; }
 .ueber { justify-items: start; }
 .ueber h3 { margin-top: 8px; }
+.updatebereich { justify-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 8px 14px; }
+#leiste #update button.link { padding: 0; text-align: left; }
+.neues { display: grid; gap: 6px; padding-left: 18px; list-style: disc; }
+.neuesplatz { grid-column: 1 / -1; display: grid; gap: 6px; }
+.neuesplatz:empty { display: none; }
+.updatebereich progress { width: 200px; accent-color: var(--akzent); }
 #sprachwahl select { width: 100%; padding: 4px 8px; font-size: 13px; }
 #leiste .fuss button { white-space: normal; font-size: 13px; text-align: left; padding-inline: 0; }
 #update { display: grid; gap: 6px; }
@@ -185,6 +191,10 @@ button:disabled:hover { border-color: var(--linie); }
 .deckzeile > .marke { grid-column: 3; }
 .deckzeile .zaehler button { background: none; border-color: transparent; color: var(--leise); }
 .deckzeile:hover .zaehler button { color: var(--text); }
+.deckkachel .karte { width: 100%; }
+.deckkachel .zaehler { display: flex; margin: 5px 0 6px; }
+.deckkachel .zaehler button { padding: 0; flex: 0 0 34px; line-height: 26px; }
+.deckkachel .zaehler span { flex: 1; }
 .deckzeile .zone { grid-column: 6; width: 26px; padding: 2px; border-color: transparent; background: none; color: transparent; }
 .deckzeile .zone option { color: var(--text); background: var(--flaeche2); }
 .deckzeile:hover .zone, .deckzeile .zone:focus-visible { border-color: var(--linie); }

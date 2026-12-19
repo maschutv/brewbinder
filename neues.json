@@ -1,0 +1,58 @@
+[
+  {
+    "version": "2.5.0",
+    "de": [
+      "Updates installierst du jetzt direkt dort, wo du nach ihnen suchst. Ein Balken zeigt, wie weit das Laden ist.",
+      "Nach jedem Update zeigt dir die App kurz, was sich geändert hat. Nachlesen kannst du das unter „Über / Fehler melden“.",
+      "In der Bilderansicht eines Decks änderst du die Anzahl jeder Karte mit Minus und Plus."
+    ],
+    "en": [
+      "You can now install updates right where you search for them. A bar shows the download progress.",
+      "After every update the app briefly shows what has changed. You can read it again under \"About / Report a bug\".",
+      "In the image view of a deck you can change the number of copies of each card with minus and plus."
+    ]
+  },
+  {
+    "version": "2.4.0",
+    "de": [
+      "Vor jedem Kartentausch fragt die App nach.",
+      "Vorschläge zeigen beide Karten als Bild: die, die rausgeht, und die, die reinkommt.",
+      "Nimmst du eine getauschte Karte wieder aus dem Deck, kannst du sie sofort erneut tauschen.",
+      "Die Kartenzahl steht immer oben in der Deckliste, mit einem kleinen Hinweis, wenn Karten fehlen oder zu viel sind.",
+      "Bei Vorschlägen mit mehreren Exemplaren gehen jetzt auch genauso viele Karten raus."
+    ],
+    "en": [
+      "The app asks for confirmation before every swap.",
+      "Suggestions show both cards as pictures: the one that goes out and the one that comes in.",
+      "If you remove a swapped card from the deck, you can swap it in again right away.",
+      "The number of cards always stays at the top of the deck list, with a small note if cards are missing or there are too many.",
+      "Suggestions with several copies now also take out that many cards."
+    ]
+  },
+  {
+    "version": "2.3.0",
+    "de": [
+      "Die App aktualisiert sich selbst. Deine Sammlung und deine Decks bleiben erhalten.",
+      "Fehler kannst du direkt auf GitHub melden."
+    ],
+    "en": [
+      "The app updates itself. Your collection and decks are kept.",
+      "You can report bugs directly on GitHub."
+    ]
+  },
+  {
+    "version": "2.2.0",
+    "de": [
+      "Die Sammlung lässt sich nach Kartentyp gruppieren.",
+      "Ein Knopf setzt alle Filter zurück.",
+      "Jedes gespeicherte oder importierte Deck zeigt seine Combos.",
+      "Beim schnellen Scrollen fehlen keine Kartenbilder mehr."
+    ],
+    "en": [
+      "The collection can be grouped by card type.",
+      "One button resets all filters.",
+      "Every saved or imported deck shows its combos.",
+      "Card images no longer go missing when you scroll fast."
+    ]
+  }
+]

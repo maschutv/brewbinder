@@ -15,7 +15,8 @@ const path = require('node:path');
 const { Worker } = require('node:worker_threads');
 const originalDateien = require('original-fs');
 const { Aktualisierer, helfe } = require('./src/kern/aktualisierer.js');
-const { helferZiel } = require('./src/kern/update.js');
+const { liesNeues, neuesSeit } = require('./src/kern/neues.js');
+const { helferZiel, orte } = require('./src/kern/update.js');
 const { Warteschlange } = require('./src/kern/warteschlange.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('./src/kern/adressen.js');
 
@@ -72,13 +73,17 @@ const aktualisierer = new Aktualisierer({
   melde: (stand) => fenster?.webContents.send('ereignis', { ereignis: 'update', stand }),
 });
 
-function ladeSprache() {
-  let gemerkt = null;
+function einstellungen() {
   try {
-    gemerkt = liesJson(EINSTELLUNGEN)?.sprache;
+    return liesJson(EINSTELLUNGEN) ?? {};
   } catch {
-    // Beschädigte Einstellungen sind kein Grund, nicht zu starten.
+    return {}; // Beschädigte Einstellungen sind kein Grund, nicht zu starten.
   }
+}
+const merke = (neu) => schreibeJson(EINSTELLUNGEN, { ...einstellungen(), ...neu });
+
+function ladeSprache() {
+  const gemerkt = einstellungen().sprache;
   setzeSprache(SPRACHEN.includes(gemerkt) ? gemerkt : app.getLocale().startsWith('de') ? 'de' : 'en');
 }
 
@@ -86,7 +91,7 @@ function ladeSprache() {
 async function wechsleSprache(neu) {
   if (neu === sprache()) return;
   setzeSprache(neu);
-  schreibeJson(EINSTELLUNGEN, { sprache: neu });
+  merke({ sprache: neu });
   await frage('status');
   await dienst.terminate();
   for (const antwort of offen.values()) antwort({ fehler: tr('Das Programm wird neu gestartet.') });
@@ -94,6 +99,23 @@ async function wechsleSprache(neu) {
   starteDienst();
   fenster?.webContents.reload();
 }
+
+const eigenesNeues = () => liesNeues(originalDateien, app.isPackaged ? process.resourcesPath : __dirname);
+const NEUES = {
+  alles: () => neuesSeit(eigenesNeues(), null, sprache()),
+  /** Was das geladene, noch nicht installierte Update bringt */
+  update: () => neuesSeit(liesNeues(originalDateien, path.join(orte(DATEN).programm, 'resources')), app.getVersion(), sprache()),
+  /** Einmal nach einem Update. Wer die App zum ersten Mal startet, bekommt nichts. */
+  einmal: () => {
+    const { gesehen } = einstellungen();
+    const version = app.getVersion();
+    if (gesehen === version) return [];
+    merke({ gesehen: version });
+    if (gesehen) return neuesSeit(eigenesNeues(), gesehen, sprache());
+    // Bis 2.4.0 hat sich die App noch keine Version gemerkt.
+    return fs.existsSync(path.join(DATEN, 'sammlung.json')) ? neuesSeit(eigenesNeues(), null, sprache()).filter((e) => e.version === version) : [];
+  },
+};
 
 /** Nur die eigene Oberfläche darf Anfragen stellen. */
 const bediene = (kanal, fn) => ipcMain.handle(kanal, (e, ...args) => {
@@ -112,6 +134,7 @@ function registriereAnfragen() {
     return { wert: true };
   });
 
+  bediene('neues', (art) => (Object.hasOwn(NEUES, art) ? { wert: NEUES[art]() } : { fehler: tr('Nicht erlaubt.') }));
   bediene('update-stand', () => ({ wert: aktualisierer.stand }));
   bediene('update-suchen', async () => {
     if (!app.isPackaged) return { fehler: tr('Updates gibt es nur in der fertigen App.') };
