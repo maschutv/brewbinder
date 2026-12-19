@@ -106,7 +106,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     h('div', { class: darstellung === 'bilder' ? 'gitter klein' : '' }, karten.sort((a, b) => a.mw - b.mw || a.name.localeCompare(b.name)).map(darstellung === 'bilder' ? kachel : zeile)));
 
   function sucheFeld() {
-    const liste = h('div', { class: 'vorschlagsliste', hidden: true });
+    const liste = h('div', { class: 'vorschlagsliste', tabindex: -1, hidden: true });
     const suche = nurLetzte();
     let nurSammlung = true;
     const los = (text) => {
@@ -115,11 +115,13 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
         setze(liste, ...(treffer.length ? treffer.map((k) => mitVorschau(h('button', { class: 'zeile', onclick: async () => {
           if (await fuegeEin(k.karte)) melde(tr`${k.name} hinzugefügt.`, 'gut');
         } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ)), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
-        liste.hidden = false;
+        liste.hidden = !el.contains(document.activeElement);
       });
     };
-    const feld = h('input', { type: 'search', placeholder: tr('Karte zum Deck hinzufügen'), 'aria-label': tr('Karte zum Deck hinzufügen'), oninput: verzoegert(() => los(feld.value)) });
-    return h('div', { class: 'decksuche' }, feld, h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { nurSammlung = e.target.checked; los(feld.value); } }), tr('nur aus meiner Sammlung')), liste);
+    const feld = h('input', { type: 'search', placeholder: tr('Karte zum Deck hinzufügen'), 'aria-label': tr('Karte zum Deck hinzufügen'), onfocus: () => los(feld.value), oninput: verzoegert(() => los(feld.value)) });
+    // Die Treffer verdecken die Deckliste, deshalb verschwinden sie, sobald man woanders hinklickt.
+    const el = h('div', { class: 'decksuche', onfocusout: (e) => { if (!el.contains(e.relatedTarget)) liste.hidden = true; } }, feld, h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { nurSammlung = e.target.checked; los(feld.value); } }), tr('nur aus meiner Sammlung')), liste);
+    return el;
   }
 
   /** Zählt Maindeck samt Commander. Commander-Formate brauchen genau diese Zahl, alle anderen mindestens. */
@@ -322,9 +324,9 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     zeichneRechtsRuhig();
   }
 
-  links.append(sucheFeld(), inhaltLinks);
+  links.append(inhaltLinks);
   huelle.append(links, rechts);
   zeichne();
   if (kombos === null && deck.karten.length) ladeKombos();
-  return { el: huelle, deck: () => deck };
+  return { el: huelle, suche: sucheFeld(), deck: () => deck };
 }

@@ -4,6 +4,7 @@ import { tr, SPRACHE } from './sprache.js';
 import { mtg, h, setze, zahl, euro, kartenbild, symbol, auswahl, dialog, melde, versuche, verzoegert, mehrzahl } from './basis.js';
 import { zustand, SELTENHEIT, FOIL, GRUPPEN, gruppe, nameAus } from './zustand.js';
 import { zeigeDetail } from './detail.js';
+import { kopfleiste } from './kopfleiste.js';
 import { oeffneHinzufuegen } from './hinzufuegen.js';
 
 const SEITE = 120; // So viele Kacheln kommen je Schritt dazu, während man nach unten scrollt.
@@ -91,6 +92,7 @@ export function zeigeSammlung(ziel) {
     setze(flaeche, abschnitte.map((a) => a.el));
     setze(sprung, abschnitte.map((a) => h('button', { onclick: () => {
       mehr(liste.length); // Erst wenn alles darüber steht, stimmt die Position.
+      ziel.style.setProperty('--sprung', `${sprung.offsetHeight}px`);
       a.el.scrollIntoView({ block: 'start' });
     } }, a.titel, h('span', {}, a.stueck))));
     sprung.hidden = false;
@@ -155,7 +157,7 @@ export function zeigeSammlung(ziel) {
   const haken = (feld, text) => h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: filter[feld], onchange: (e) => filtere(feld)(e.target.checked) }), text);
 
   setze(ziel,
-    h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
+    kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
       h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: exportiere }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
     h('div', { class: 'filter' },
       h('input', { type: 'search', placeholder: tr('Name, Typ, Regeltext oder Deck'), value: filter.text, 'aria-label': tr('Sammlung durchsuchen'), oninput: verzoegert((e) => filtere('text')(e.target.value)) }),
@@ -175,7 +177,7 @@ export function zeigeSammlung(ziel) {
         for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
         neu();
       } }, t))),
-      auswahl(Object.entries(ORDNUNG).map(([k, [t]]) => [k, t]), filter.ordnung, filtere('ordnung'), tr('Sortierung'))),
+      auswahl(Object.entries(ORDNUNG).map(([k, [t]]) => [k, t]), filter.ordnung, filtere('ordnung'), tr('Sortierung')))),
     sprung, flaeche, ende,
   );
   summiere();

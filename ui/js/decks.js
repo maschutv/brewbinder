@@ -4,6 +4,7 @@ import { tr } from './sprache.js';
 import { mtg, h, setze, bildAdresse, farbpunkte, auswahl, dialog, bestaetige, melde, versuche, verzoegert, mehrzahl } from './basis.js';
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
+import { kopfleiste } from './kopfleiste.js';
 
 const formatWahl = (wert, beiWechsel) => auswahl(zustand.status.formate.map((f) => [f.id, f.name + (f.arena ? ' (Arena)' : '')]), wert, beiWechsel, 'Format');
 
@@ -15,8 +16,8 @@ export async function zeigeDecks(ziel) {
     h('span', { class: 'text' }, h('strong', {}, d.name), h('span', {}, `${zustand.format(d.format).name} · ${mehrzahl(d.anzahl, tr('Karte'), tr('Karten'))}`, farbpunkte(d.ident)),
       h('span', { class: d.fehler ? 'warn' : d.fehlt ? '' : 'gut' }, d.fehler ? tr('Noch nicht spielbereit') : d.fehlt ? mehrzahl(d.fehlt, tr('Karte fehlt dir'), tr('Karten fehlen dir')) : tr('Spielbereit, alles vorhanden'))));
   setze(ziel,
-    h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, 'Decks'), h('p', { class: 'zusammen' }, liste.length ? mehrzahl(liste.length, 'Deck', 'Decks') : tr('Noch keine Decks gespeichert'))),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen')))),
+    kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, 'Decks'), h('p', { class: 'zusammen' }, liste.length ? mehrzahl(liste.length, 'Deck', 'Decks') : tr('Noch keine Decks gespeichert'))),
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
     liste.length ? h('div', { class: 'deckgitter' }, liste.map(deckKachel)) : h('div', { class: 'leer' }, h('p', {}, tr('Lass dir ein Deck aus deiner Sammlung bauen, importiere deine Decks aus ManaBox (TXT) oder füge eine Liste aus dem Internet ein.'))));
 }
 
@@ -111,7 +112,7 @@ export async function zeigeDeck(ziel, id) {
   const speichere = (d) => mtg.dienst('deckSpeichern', { ...kopf, id, karten: deckEintraege(d.karten) });
   const flaeche = deckFlaeche(deck, { beiAenderung: speichere });
   setze(ziel,
-    h('header', { class: 'seitenkopf' }, h('div', { class: 'decktitel' }, h('input', { type: 'text', class: 'titel', value: deck.name, maxlength: 120, 'aria-label': tr('Name des Decks'), oninput: verzoegert((e) => {
+    kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', { class: 'decktitel' }, h('input', { type: 'text', class: 'titel', value: deck.name, maxlength: 120, 'aria-label': tr('Name des Decks'), oninput: verzoegert((e) => {
       kopf.name = e.target.value;
       versuche(() => speichere(flaeche.deck()));
     }, 500) }), formatWahl(deck.format, async (w) => {
@@ -129,7 +130,7 @@ export async function zeigeDeck(ziel, id) {
         await versuche(() => mtg.dienst('deckLoeschen', id));
         if (deck.eigen) await zustand.ladeSammlung();
         zustand.gehe('decks');
-      } }, tr('Löschen')))),
+      } }, tr('Löschen')))), flaeche.suche),
     flaeche.el);
   // Im Detailfenster wurde eine Ausgabe geändert, die auch dieses Deck betrifft.
   const neuZeichnen = () => {

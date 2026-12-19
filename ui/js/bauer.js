@@ -5,6 +5,7 @@ import { mtg, h, setze, zahl, euro, prozent, kartenbild, farbpunkte, auswahl, me
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
 import { kartenwahl } from './kartenwahl.js';
+import { kopfleiste } from './kopfleiste.js';
 import { kopiereDeck } from './decks.js';
 
 const wahl = { format: 'commander', kommandeure: [], thema: '', stufe: 3, kombos: false, nurFreie: false, maxPreis: '', zukauf: 0, budget: '' };
@@ -131,13 +132,13 @@ function zeigeErgebnis(ziel, r) {
     ? tr`Vorlage: ${r.turnier.event} vom ${new Date(r.turnier.datum).toLocaleDateString(GEBIET)}${r.turnier.platz ? tr`, Platz ${r.turnier.platz}` : ''}. Davon hast du ${r.turnier.da} von ${r.turnier.summe} Karten.`
     : tr`Ausgewählt aus ${zahl(r.pool)} passenden Karten deiner Sammlung${r.statistikDecks ? tr`, abgeglichen mit ${zahl(r.statistikDecks)} echten Decks` : ''}.`;
   setze(ziel,
-    h('header', { class: 'seitenkopf' }, h('div', { class: 'decktitel' }, name, h('p', { class: 'zusammen' }, zustand.format(r.format).name, ' · ', quelle)),
+    kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', { class: 'decktitel' }, name, h('p', { class: 'zusammen' }, zustand.format(r.format).name, ' · ', quelle)),
       h('div', { class: 'knoepfe' }, h('button', { onclick: () => zeigeBauer(ziel) }, tr('Zurück')), h('button', { onclick: () => kopiereDeck(flaeche.deck()) }, tr('Liste kopieren')), h('button', { class: 'haupt', onclick: async () => {
         const d = await versuche(() => mtg.dienst('deckSpeichern', { name: name.value, format: r.format, karten: deckEintraege(flaeche.deck().karten) }));
         if (!d) return;
         melde(tr('Deck gespeichert.'), 'gut');
         zustand.gehe('deck', d.id);
-      } }, tr('Deck speichern')))),
+      } }, tr('Deck speichern')))), flaeche.suche),
     r.hinweise.length > 0 && h('div', { class: 'hinweise' }, r.hinweise.map((t) => h('p', {}, t))),
     r.profil.length > 0 && h('p', { class: 'strategie' }, h('span', {}, tr('Erkannte Strategie: ')), r.profil.join(', ')),
     flaeche.el);

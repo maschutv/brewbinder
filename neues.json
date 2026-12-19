@@ -1,5 +1,20 @@
 [
   {
+    "version": "2.8.0",
+    "de": [
+      "Der obere Bereich bleibt beim Scrollen stehen und wird dabei kleiner. Im Deck kannst du so jederzeit Karten hinzufügen, die Liste kopieren oder exportieren, ohne hochzuscrollen.",
+      "In der Sammlung bleiben Suche, Filter und „Karten hinzufügen“ immer sichtbar.",
+      "Im Deckbauer bleibt das Suchfeld bei der Wahl des Commanders stehen.",
+      "Die Trefferliste der Kartensuche im Deck schließt sich, wenn du woanders hinklickst."
+    ],
+    "en": [
+      "The top area now stays in place while you scroll and gets smaller. In a deck you can add cards, copy the list or export it at any time without scrolling back up.",
+      "In your collection, the search, the filters and \"Add cards\" always stay visible.",
+      "In the deck builder, the search field stays in place while you choose a commander.",
+      "The search results in a deck close when you click somewhere else."
+    ]
+  },
+  {
     "version": "2.7.0",
     "de": [
       "Alle Suchfelder finden Karten jetzt auch über ihren deutschen Namen: „Blitzschlag“ findet Lightning Bolt.",
