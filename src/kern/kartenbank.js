@@ -4,7 +4,14 @@ const path = require('node:path');
 const { liesJson, schreibeJson } = require('./speicher.js');
 const { LEGAL_BIT, format } = require('./formate.js');
 const { normal } = require('./text.js');
+const { liesDeutsch } = require('./deutsch.js');
 const { rollenVon } = require('../deckbau/rollen.js');
+
+/** Wie gut passt der Suchtext: 0 ganzer Name, 1 Namensanfang, 2 Wortanfang, 3 irgendwo, 4 gar nicht */
+function passung(name, n) {
+  const pos = name.indexOf(n);
+  return pos < 0 ? 4 : name === n ? 0 : pos === 0 ? 1 : name[pos - 1] === ' ' ? 2 : 3;
+}
 
 class Kartenbank {
   constructor(ordner) {
@@ -53,6 +60,14 @@ class Kartenbank {
       const [vorn] = k.such.split(' // ');
       if (!this.nachName.has(vorn)) this.nachName.set(vorn, k);
     }
+    // Deutsche Namen gelten auch in Decklisten, ein englischer Name geht aber immer vor.
+    const { karten: deutsch } = liesDeutsch(this.ordner);
+    for (const k of this.karten) {
+      const [namen = [], typ = '', text = ''] = deutsch[k.id] ?? [];
+      k.deutsch = { namen, such: namen.map(normal), typ, text };
+    }
+    for (const k of this.karten) for (const n of k.deutsch.such) if (!this.nachName.has(n)) this.nachName.set(n, k);
+    for (const k of this.karten) for (const n of k.deutsch.such) if (n.includes(' // ') && !this.nachName.has(n.split(' // ')[0])) this.nachName.set(n.split(' // ')[0], k);
     this.sets = druckDatei.sets;
     for (const d of druckDatei.drucke) this.druckAufnehmen(d);
     for (const d of liesJson(path.join(this.ordner, 'zusatzdrucke.json'), [])) if (!this.drucke.has(d[0])) this.druckAufnehmen(d);
@@ -81,7 +96,7 @@ class Kartenbank {
 
   findeName(name) {
     const n = normal(name).replace(/\s*\/{1,2}\s*/g, ' // ');
-    return this.nachName.get(n) ?? this.nachName.get(n.split(' // ')[0]) ?? null;
+    return this.nachName.get(normal(name)) ?? this.nachName.get(n) ?? this.nachName.get(n.split(' // ')[0]) ?? null;
   }
 
   /** Druck über Set und Sammlernummer, z. B. aus einer Deckliste. */
@@ -94,19 +109,24 @@ class Kartenbank {
     return this.sets[code]?.[0] ?? code.toUpperCase();
   }
 
-  /** Namenssuche für Eingabefelder: erst Namensanfang, dann Wortanfang, dann irgendwo; jeweils Beliebtes zuerst. */
+  /** Namenssuche für Eingabefelder, englisch und deutsch: erst Namensanfang, dann Wortanfang, dann irgendwo; jeweils Beliebtes zuerst. */
   sucheNamen(text, { anzahl = 20, formatId = null, filter = null } = {}) {
     const n = normal(text);
     if (n.length < 2) return [];
     const bit = formatId && format(formatId).legal ? LEGAL_BIT[format(formatId).legal] : 0;
     const treffer = [];
     for (const k of this.karten) {
-      const pos = k.such.indexOf(n);
-      if (pos < 0 || (bit && !((k.legal | k.beschr) & bit)) || (filter && !filter(k))) continue;
-      const klasse = k.such === n ? 0 : pos === 0 ? 1 : k.such[pos - 1] === ' ' ? 2 : 3;
+      const klasse = Math.min(passung(k.such, n), ...k.deutsch.such.map((d) => passung(d, n)));
+      if (klasse > 3 || (bit && !((k.legal | k.beschr) & bit)) || (filter && !filter(k))) continue;
       treffer.push([klasse * 1e6 + (k.rang ?? 9e5), k]);
     }
     return treffer.sort((a, b) => a[0] - b[0]).slice(0, anzahl).map(([, k]) => k);
+  }
+
+  /** Der deutsche Name, wenn die Karte nur über ihn gefunden wurde. */
+  deutscherTreffer(k, text) {
+    const n = normal(text);
+    return n.length < 2 || k.such.includes(n) ? null : k.deutsch.namen[k.deutsch.such.findIndex((d) => d.includes(n))] ?? null;
   }
 }
 

@@ -14,6 +14,7 @@ const { leseText, alsText, deckAusDatei, dekodiere, dateiname } = require('../sr
 const { passtZusammen, darfAnfuehren } = require('../src/kern/kommandeur.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('../src/kern/adressen.js');
 const { FORMATE } = require('../src/kern/formate.js');
+const { sammleDeutsch, verdichteDeutsch, ergaenzeDeutsch, liesDeutsch } = require('../src/kern/deutsch.js');
 const { slug } = require('../src/kern/quellen.js');
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -301,4 +302,46 @@ test('Warteschlange: begrenzt gleichzeitige Aufgaben, Neuestes zuerst, wiederhol
     throw Object.assign(new Error('404'), { endgueltig: true });
   }), /404/);
   assert.equal(einmal, 1);
+});
+
+test('Deutsche Namen: jüngste Fassung zuerst, ältere bleiben, geteilte Karten ohne Doppelung', () => {
+  const karten = new Map();
+  const de = (felder) => ({ oracle_id: 'a', name: 'Craw Wurm', lang: 'de', released_at: '2000-01-01', ...felder });
+  sammleDeutsch(karten, de({ printed_name: 'Zackenwurm', released_at: '2010-01-01', printed_type_line: 'Kreatur — Wurm' }));
+  sammleDeutsch(karten, de({ printed_name: 'Gekrümmter Wurm', printed_type_line: 'Wurm' }));
+  sammleDeutsch(karten, de({ oracle_id: 'b', name: 'Find // Finality', card_faces: [{ printed_name: 'Auftreiben // Aufreiben' }, { printed_name: 'Auftreiben // Aufreiben' }] }));
+  sammleDeutsch(karten, de({ oracle_id: 'c', name: 'Fire // Ice', card_faces: [{ printed_name: 'Feuer' }, { printed_name: 'Eis' }] }));
+  assert.deepEqual(verdichteDeutsch(karten), { a: [['Zackenwurm', 'Gekrümmter Wurm'], 'Kreatur — Wurm', ''], b: [['Auftreiben // Aufreiben'], '', ''], c: [['Feuer // Eis'], '', ''] });
+});
+
+test('Suche und Decklisten verstehen deutsche Namen, Englisch geht vor', async () => {
+  const { ordner } = await bankMit();
+  fs.writeFileSync(path.join(ordner, 'deutsch.json'), JSON.stringify({
+    [uuid(1001)]: [['Jötun-Grobian'], 'Kreatur — Riese', ''], [uuid(1002)]: [['Wald'], 'Standardland — Wald', ''], [uuid(1004)]: [['Feuer // Eis'], '', ''],
+    [uuid(1006)]: [['Großer Füßling', 'Forest'], '', ''],
+  }));
+  const bank = new Kartenbank(ordner);
+  bank.laden();
+  const namen = (text) => bank.sucheNamen(text).map((k) => k.name);
+  assert.deepEqual(namen('wald'), ['Forest']);
+  assert.deepEqual(namen('jotun'), ['Jötun Grunt']);
+  assert.deepEqual(namen('FUSSLING'), ['Shadowborn Apostle']);
+  assert.equal(bank.deutscherTreffer(bank.findeName('Wald'), 'wal'), 'Wald');
+  assert.equal(bank.deutscherTreffer(bank.findeName('Forest'), 'for'), null);
+  assert.equal(bank.findeName('Forest').id, uuid(1002));
+  assert.equal(bank.findeName('Feuer').name, 'Fire // Ice');
+  assert.equal(leseText('2 Wald', bank).karten[0].karte, uuid(1002));
+});
+
+test('Neuere deutsche Karten werden seitenweise ergänzt', async () => {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'mtg-test-'));
+  const adressen = [];
+  const n = await ergaenzeDeutsch(ordner, async (url) => {
+    adressen.push(url);
+    const nr = adressen.length;
+    return { data: [{ oracle_id: `neu${nr}`, name: 'New', printed_name: `Neu ${nr}`, released_at: '2099-01-01' }], has_more: nr === 1, next_page: 'https://api.scryfall.com/seite2' };
+  });
+  assert.equal(n, 2);
+  assert.equal(adressen[1], 'https://api.scryfall.com/seite2');
+  assert.deepEqual(liesDeutsch(ordner).karten.neu2[0], ['Neu 2']);
 });

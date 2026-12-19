@@ -19,17 +19,12 @@ export function oeffneHinzufuegen(id = null, name = '') {
       e.currentTarget.setAttribute('aria-current', 'true');
       waehleKarte(k.karte, k.name);
     } }, kartenbild(k.druck, k.name, { groesse: 'thumb' }), h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ)), k.besitz > 0 && h('span', { class: 'hat' }, `${k.besitz}×`))));
-    if (text.length >= 3 && liste.length) treffer.append(h('button', { class: 'link', onclick: () => sucheDeutsch(text) }, tr('Nach deutschem Namen suchen')));
-  };
-  const sucheDeutsch = (text) => {
-    setze(treffer, h('p', { class: 'leise' }, tr('Suche nach deutschem Namen …')));
-    suche(() => mtg.dienst('sucheFremdsprachig', text), (l) => (l.length ? zeigeTreffer(l, '') : setze(treffer, h('p', { class: 'leise' }, tr`Keine Karte mit dem Namen „${text}“ gefunden.`))));
+    if (!liste.length) setze(treffer, h('p', { class: 'leise' }, tr`Keine Karte mit dem Namen „${text}“ gefunden.`));
   };
   const eingabe = h('input', { type: 'search', placeholder: tr('Kartenname'), value: name, 'aria-label': tr('Kartenname'), oninput: verzoegert((e) => {
     const text = e.target.value.trim();
     if (text.length < 2) return setze(treffer);
-    // Ohne englischen Treffer ist es vermutlich ein deutscher Name.
-    suche(() => mtg.dienst('suche', text), (l) => (l.length || text.length < 4 ? zeigeTreffer(l, text) : sucheDeutsch(text)));
+    suche(() => mtg.dienst('suche', text), (l) => zeigeTreffer(l, text));
   }) });
 
   async function waehleKarte(karte, kartenname) {

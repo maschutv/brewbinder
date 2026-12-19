@@ -79,7 +79,7 @@ class Sammlung {
         uid: e.uid, deck: e.deck ?? null, anzahl: e.anzahl, foil: e.foil, zustand: e.zustand, sprache: e.sprache, seit: e.hinzugefuegt, kauf: e.kaufpreis,
         druck: e.druck, name: k?.name ?? e.name, karte: k?.id ?? null, set: d?.set ?? e.set.toLowerCase(), setName: e.setName || this.bank.setName(d?.set ?? e.set.toLowerCase()),
         nr: e.nr || d?.nr || '', seltenheit: d?.seltenheit ?? e.seltenheit, rueck: d?.rueck ?? false, preis: this.preis(e),
-        mw: k?.mw ?? 0, typ: k?.typ ?? '', farben: k?.farben ?? '', ident: k?.ident ?? '', text: k?.text ?? '',
+        mw: k?.mw ?? 0, typ: k?.typ ?? '', farben: k?.farben ?? '', ident: k?.ident ?? '', text: k?.text ?? '', deutsch: k ? { name: k.deutsch.namen.join(' '), text: `${k.deutsch.typ} ${k.deutsch.text}` } : null,
         legal: k?.legal ?? 0, beschr: k?.beschr ?? 0, kommandeur: k?.kommandeur ?? false, rang: k?.rang ?? null,
       };
     });

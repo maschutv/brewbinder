@@ -10,7 +10,8 @@ const { Sammlung, besitzt } = require('../kern/sammlung.js');
 const { Decks, pruefe, verdichte, zonenliste } = require('../kern/decks.js');
 const { leseText, alsText, deckAusDatei, dekodiere, dateiname } = require('../kern/deckdatei.js');
 const { darfAnfuehren, kannPartner, passtZusammen } = require('../kern/kommandeur.js');
-const { hole, Zwischenspeicher } = require('../kern/netz.js');
+const { Zwischenspeicher } = require('../kern/netz.js');
+const { normal } = require('../kern/text.js');
 const { Quellen } = require('../kern/quellen.js');
 const { ROLLEN } = require('../deckbau/rollen.js');
 const { STUFEN } = require('../deckbau/commander.js');
@@ -150,23 +151,7 @@ const METHODEN = {
 
   suche: (text, { format: formatId = null, nurSammlung = false } = {}) => {
     const bestand = sammlung.bestand();
-    return bank.sucheNamen(String(text), { formatId, filter: nurSammlung ? (k) => bestand.has(k.id) : null, anzahl: 24 }).map((k) => kartenAnsicht(k, bestand));
-  },
-
-  /** Findet Karten über ihren deutschen (oder anderssprachigen) Namen direkt bei Scryfall. */
-  sucheFremdsprachig: async (text) => {
-    const begriff = String(text).replace(/["\\]/g, '').trim().slice(0, 80);
-    if (begriff.length < 3) return [];
-    const url = `https://api.scryfall.com/cards/search?${new URLSearchParams({ q: `lang:de name:"${begriff}"`, unique: 'cards', include_multilingual: 'true' })}`;
-    let daten;
-    try {
-      daten = await (await hole(url)).json();
-    } catch (f) {
-      if (f.status === 404) return [];
-      throw f;
-    }
-    const bestand = sammlung.bestand();
-    return daten.data.slice(0, 24).map((k) => [bank.karte(k.oracle_id ?? k.card_faces?.[0]?.oracle_id), k.printed_name ?? k.card_faces?.[0]?.printed_name]).filter(([k]) => k).map(([k, deutsch]) => ({ ...kartenAnsicht(k, bestand), deutsch }));
+    return bank.sucheNamen(String(text), { formatId, filter: nurSammlung ? (k) => bestand.has(k.id) : null, anzahl: 24 }).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, String(text)) }));
   },
 
   einfuegen: (e) => sammlung.einfuegen(e),
@@ -251,13 +236,13 @@ const METHODEN = {
     const alle = text.trim().length >= 2
       ? bank.sucheNamen(text, { anzahl: 80, filter: (k) => (!nurSammlung || bestand.has(k.id)) && passt(k) })
       : (nurSammlung ? [...bestand.keys()].map((id) => bank.karte(id)) : bank.karten).filter((k) => k && passt(k)).sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).slice(0, nurSammlung ? 2000 : 200);
-    return alle.map((k) => ({ ...kartenAnsicht(k, bestand), partner: kannPartner(k) }));
+    return alle.map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, text), partner: kannPartner(k) }));
   },
-  signaturzauber: ({ oathbreaker }) => {
+  signaturzauber: ({ oathbreaker, text = '' }) => {
     const bestand = sammlung.bestand();
     const ident = bank.karte(oathbreaker).ident;
-    return [...bestand.keys()].map((id) => bank.karte(id)).filter((k) => k && /\b(Instant|Sorcery)\b/.test(k.typ) && legalitaet(k, 'oathbreaker') === 'ja' && [...k.ident].every((c) => ident.includes(c)))
-      .sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).map((k) => kartenAnsicht(k, bestand));
+    return [...bestand.keys()].map((id) => bank.karte(id)).filter((k) => k && /\b(Instant|Sorcery)\b/.test(k.typ) && legalitaet(k, 'oathbreaker') === 'ja' && [...k.ident].every((c) => ident.includes(c)) && (k.such.includes(normal(text)) || bank.deutscherTreffer(k, text)))
+      .sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, text) }));
   },
   themen: async (ids) => {
     try {

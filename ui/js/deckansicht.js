@@ -114,7 +114,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       suche(() => mtg.dienst('suche', text, { format: deck.format, nurSammlung }), (treffer) => {
         setze(liste, ...(treffer.length ? treffer.map((k) => mitVorschau(h('button', { class: 'zeile', onclick: async () => {
           if (await fuegeEin(k.karte)) melde(tr`${k.name} hinzugefügt.`, 'gut');
-        } }, h('span', {}, h('strong', {}, k.name), h('small', {}, k.typ)), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
+        } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ)), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
         liste.hidden = false;
       });
     };

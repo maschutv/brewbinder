@@ -32,6 +32,10 @@ npm run paket    # baut ein ZIP zum Weitergeben nach Weitergabe (ohne eigene Dat
 
 Texte der Oberfläche stehen auf Deutsch im Quelltext und laufen durch `tr(…)`; die englische Fassung steht in `src/kern/en.json`. Ein Test meldet fehlende und überzählige Übersetzungen. Begriffe folgen den deutschen Magic-Karten und dem Sprachgebrauch der Spieler.
 
+## Deutsche Suche
+
+`src/kern/deutsch.json.gz` enthält die gedruckten deutschen Namen, Typen und Regeltexte (Quelle: Scryfall). `node tools/deutsch.js` erzeugt die Datei neu; das lohnt sich vor einer Veröffentlichung, wenn neue Sets erschienen sind. Dazwischen holt die App neuere deutsche Karten selbst, sobald man die Kartendaten aktualisiert.
+
 ## Neue Version veröffentlichen
 
 1. Version in `package.json` und `package-lock.json` erhöhen und in `neues.json` oben einen Eintrag mit kurzen Sätzen auf Deutsch und Englisch ergänzen. Die App zeigt ihn vor und nach dem Update, GitHub bei der Veröffentlichung.

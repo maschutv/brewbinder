@@ -10,7 +10,7 @@ export function kartenwahl({ titel, laden, beiWahl, zusatz = null, mitAlle = tru
   let text = '';
   let nurSammlung = true;
   const lade = () => suche(() => laden(text, nurSammlung), (liste) => setze(gitter, ...(liste.length
-    ? liste.slice(0, 300).map((k) => h('button', { class: `karte ${k.besitz === 0 ? 'fremd' : ''}`, title: k.name, onclick: () => beiWahl(k) }, h('span', { class: 'bild' }, kartenbild(k.druck, k.name)), h('span', { class: 'unter' }, h('span', { class: 'name' }, k.name), k.besitz === 0 && h('span', { class: 'preis' }, euro(k.preis)))))
+    ? liste.slice(0, 300).map((k) => h('button', { class: `karte ${k.besitz === 0 ? 'fremd' : ''}`, title: k.name, onclick: () => beiWahl(k) }, h('span', { class: 'bild' }, kartenbild(k.druck, k.name)), h('span', { class: 'unter' }, h('span', { class: 'name' }, k.deutsch ?? k.name), k.besitz === 0 && h('span', { class: 'preis' }, euro(k.preis)))))
     : [h('div', { class: 'leer' }, h('p', {}, tr('Keine passende Karte gefunden.')))])));
   lade();
   return [h('div', { class: 'schritt' }, h('h2', {}, titel), zusatz,

@@ -1,6 +1,6 @@
 // Ansicht „Sammlung“: alle eigenen Karten mit Bildern, Suche, Filtern und Sortierung.
 
-import { tr } from './sprache.js';
+import { tr, SPRACHE } from './sprache.js';
 import { mtg, h, setze, zahl, euro, kartenbild, symbol, auswahl, dialog, melde, versuche, verzoegert, mehrzahl } from './basis.js';
 import { zustand, SELTENHEIT, FOIL, GRUPPEN, gruppe, nameAus } from './zustand.js';
 import { zeigeDetail } from './detail.js';
@@ -24,15 +24,18 @@ const ORDNUNG = {
 };
 const TYPEN = [['', tr('Alle Kartentypen')], ...GRUPPEN];
 
-const schlicht = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const schlicht = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+/** Deutsche Typen und Regeltexte zählen nur am Wortanfang, sonst träfe „art“ jede „Karte“. */
+const deutscheWoerter = (k) => (SPRACHE === 'de' && k.deutsch ? ` ${schlicht(k.deutsch.text).replace(/[^a-z0-9]+/g, ' ')}` : '');
 
 function gefiltert() {
   const woerter = schlicht(filter.text).split(/\s+/).filter(Boolean);
   const bit = filter.format ? zustand.format(filter.format).bit : 0;
   return zustand.sammlung.filter((k) => {
     if (woerter.length) {
-      k.such ??= schlicht(`${k.name} ${k.typ} ${k.text} ${k.setName} ${k.deck?.name ?? ''}`);
-      if (!woerter.every((w) => k.such.includes(w))) return false;
+      k.such ??= schlicht(`${k.name} ${k.deutsch?.name ?? ''} ${k.typ} ${k.text} ${k.setName} ${k.deck?.name ?? ''}`);
+      k.suchDeutsch ??= deutscheWoerter(k);
+      if (!woerter.every((w) => k.such.includes(w) || k.suchDeutsch.includes(` ${w}`))) return false;
     }
     if (filter.farben.size) {
       const farben = k.typ.includes('Land') ? k.ident : k.farben;

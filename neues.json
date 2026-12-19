@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.7.0",
+    "de": [
+      "Alle Suchfelder finden Karten jetzt auch über ihren deutschen Namen: „Blitzschlag“ findet Lightning Bolt.",
+      "Ist die App auf Deutsch gestellt, durchsuchst du deine Sammlung auch nach deutschen Typen und Regeltexten, zum Beispiel „Spontanzauber“ oder „fliegend“.",
+      "Decklisten mit deutschen Kartennamen werden beim Import erkannt.",
+      "Die Karten in der Combo-Ansicht stehen jetzt in einer Linie.",
+      "Karten mit Schrägstrich im Namen wie „SP//dr, Piloted by Peni“ werden in Decklisten erkannt."
+    ],
+    "en": [
+      "All search fields now also find cards by their German name: \"Blitzschlag\" finds Lightning Bolt.",
+      "With the app set to German, you can also search your collection for German card types and rules text.",
+      "Deck lists with German card names are recognized on import.",
+      "Cards in the combo view now line up.",
+      "Cards with slashes in their name, such as \"SP//dr, Piloted by Peni\", are recognized in deck lists."
+    ]
+  },
+  {
     "version": "2.6.0",
     "de": [
       "Fehlt einem Deck der Commander, wählst du ihn jetzt oben in der Deckliste mit „Commander wählen“.",

@@ -10,6 +10,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { parentPort, workerData, isMainThread } = require('node:worker_threads');
 const { hole } = require('./netz.js');
+const { ergaenzeDeutsch } = require('./deutsch.js');
 const { schreibeJson } = require('./speicher.js');
 const { LEGAL_BIT } = require('./formate.js');
 const { istKommandeur } = require('./kommandeur.js');
@@ -156,7 +157,10 @@ async function ladeUndWandle(ordner, melde) {
       await pipeline(Readable.fromWeb(antwort.body), fs.createWriteStream(dateien[typ]));
     }
     const entpackt = (d) => fs.createReadStream(d).pipe(zlib.createGunzip());
-    return await wandle(entpackt(dateien.default_cards), entpackt(dateien.oracle_tags), ordner, melde);
+    const ergebnis = await wandle(entpackt(dateien.default_cards), entpackt(dateien.oracle_tags), ordner, melde);
+    melde(tr('Deutsche Kartennamen werden ergänzt …'));
+    await ergaenzeDeutsch(ordner).catch(() => {}); // Nur ein Zusatz: Der Grundstock liegt der App bei.
+    return ergebnis;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

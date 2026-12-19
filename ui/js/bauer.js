@@ -49,7 +49,7 @@ function zeigeKommandeure(ziel, koerper, partnerVon = null) {
     const [eid] = wahl.kommandeure;
     return setze(koerper, ...kartenwahl({
       titel: tr`Signature Spell für ${eid.name} wählen`, mitAlle: false,
-      laden: async (text) => (await mtg.dienst('signaturzauber', { oathbreaker: eid.karte })).filter((k) => k.name.toLowerCase().includes(text.toLowerCase())),
+      laden: (text) => mtg.dienst('signaturzauber', { oathbreaker: eid.karte, text }),
       beiWahl: (k) => { wahl.kommandeure = [eid, k]; zeigeBauer(ziel); },
     }));
   }

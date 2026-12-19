@@ -95,7 +95,7 @@ input.titel:hover, input.titel:focus { border-color: var(--linie); background: v
 .gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px 14px; }
 .gitter.mittel { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
 .gitter.klein { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.karte { background: none; border: 0; padding: 0; text-align: left; display: block; white-space: normal; content-visibility: auto; contain-intrinsic-size: auto 290px; }
+.karte { align-self: start; background: none; border: 0; padding: 0; text-align: left; display: block; white-space: normal; content-visibility: auto; contain-intrinsic-size: auto 290px; }
 .gitter.klein .karte { contain-intrinsic-size: auto 165px; }
 .karte .bild { position: relative; display: block; aspect-ratio: 63 / 88; border-radius: 4.7% / 3.4%; overflow: hidden; background: var(--flaeche2); transition: transform 0.14s ease-out; }
 .karte:hover .bild { transform: translateY(-4px); }
@@ -328,7 +328,7 @@ dialog .inhalt li { padding: 3px 0; }
 .angaben input[type='number'] { width: 76px; }
 .angaben select { max-width: 150px; }
 .druckgitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-.druck { background: none; padding: 5px; border: 2px solid transparent; }
+.druck { align-self: start; background: none; padding: 5px; border: 2px solid transparent; }
 .druck img { width: 100%; aspect-ratio: 63 / 88; border-radius: 5px; display: block; }
 .druck[aria-pressed='true'] { border-color: var(--akzent); background: var(--flaeche2); }
 #meldungen { position: fixed; inset: auto auto 22px 50%; margin: 0; border: 0; padding: 0; background: none; overflow: visible; transform: translateX(-50%); display: grid; gap: 8px; z-index: 100; justify-items: center; pointer-events: none; }
