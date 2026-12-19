@@ -3,7 +3,7 @@
 <p align="center"><b>Build strong Magic: The Gathering decks from the cards you already own.</b><br>Free Windows app in English and German.</p>
 <p align="center"><a href="https://github.com/maschutv/brewbinder/releases/latest"><b>⬇ Download the latest version</b></a> · <a href="https://github.com/maschutv/brewbinder/issues">Report a bug</a> · <a href="#deutsch">Deutsch</a></p>
 
-<p align="center"><a href="https://github.com/maschutv/brewbinder/blob/main/docs/brewbinder-video.mp4"><img src="docs/images/video.jpg" width="300" alt="Watch the Brewbinder video"></a><br><b>▶ Watch the video</b> (1 minute)</p>
+https://github.com/user-attachments/assets/4f40c15f-704c-49d9-b885-5f3f798f0cb1
 
 ![Collection grouped by card type](docs/images/collection.jpg)
 
