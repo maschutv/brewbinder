@@ -24,6 +24,8 @@ const bank = new Kartenbank(kartenOrdner);
 bank.laden();
 const decks = new Decks(ordner, bank);
 const sammlung = new Sammlung(ordner, bank, () => decks.eigeneKarten());
+const raeumeDecksAuf = () => decks.gibHerausgenommeneFrei((karten) => sammlung.uebernimm(karten));
+raeumeDecksAuf(); // Bis Version 2.8 blieben herausgenommene Karten dem Deck zugeordnet.
 const quellen = new Quellen(bank, new Zwischenspeicher(path.join(ordner, 'Zwischenspeicher')));
 const bauer = new Deckbauer({ bank, sammlung, decks, quellen });
 
@@ -184,7 +186,11 @@ const METHODEN = {
     };
   }).sort((a, b) => b.geaendert.localeCompare(a.geaendert)),
   deck: (id) => deckAnsicht(decks.hole(id)),
-  deckSpeichern: (d) => deckAnsicht(decks.speichern(d)),
+  deckSpeichern: (d) => {
+    const deck = decks.speichern(d);
+    raeumeDecksAuf();
+    return deckAnsicht(deck);
+  },
   deckLoeschen: (id) => decks.loesche(id),
   /** Wertet ein noch nicht gespeichertes Deck aus. */
   deckEntwurf: (d) => deckAnsicht({ name: String(d.name ?? ''), format: format(d.format).id, karten: verdichte(d.karten) }),

@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.8.1",
+    "de": [
+      "Behoben: Karten, die du aus einem Deck genommen hast, standen in der Sammlung weiter als „im Deck“. Sie sind jetzt normale Karten deiner Sammlung und bleiben auch erhalten, wenn du das Deck löschst.",
+      "Karten, die du schon früher herausgenommen hast, räumt die App beim ersten Start von selbst auf. Die Gesamtzahl deiner Karten ändert sich dabei nicht."
+    ],
+    "en": [
+      "Fixed: cards you removed from a deck were still shown as being in that deck in your collection. They are now regular cards in your collection and stay there even if you delete the deck.",
+      "Cards you removed earlier are cleaned up automatically the first time the app starts. Your total number of cards stays the same."
+    ]
+  },
+  {
     "version": "2.8.0",
     "de": [
       "Der obere Bereich bleibt beim Scrollen stehen und wird dabei kleiner. Im Deck kannst du so jederzeit Karten hinzufügen, die Liste kopieren oder exportieren, ohne hochzuscrollen.",

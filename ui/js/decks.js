@@ -109,7 +109,26 @@ export async function zeigeDeck(ziel, id) {
   const deck = await versuche(() => mtg.dienst('deck', id));
   if (!deck) return zustand.gehe('decks');
   const kopf = { name: deck.name, format: deck.format, notiz: deck.notiz };
-  const speichere = (d) => mtg.dienst('deckSpeichern', { ...kopf, id, karten: deckEintraege(d.karten) });
+  const eigenFeld = h('input', { type: 'checkbox', onchange: async (e) => {
+    if (await versuche(() => mtg.dienst('deckBesitz', id, e.target.checked))) await zustand.ladeSammlung();
+    zeigeDeck(ziel, id);
+  } });
+  const eigenText = h('span');
+  const zeigeEigen = () => {
+    eigenFeld.checked = deck.eigen > 0;
+    eigenText.textContent = deck.eigen ? tr`${mehrzahl(deck.eigen, tr('Karte'), tr('Karten'))} aus diesem Deck zählen zusätzlich zur Sammlung` : tr('Karten dieses Decks zusätzlich zur Sammlung zählen');
+  };
+  zeigeEigen();
+  const speichere = async (d) => {
+    const neu = await mtg.dienst('deckSpeichern', { ...kopf, id, karten: deckEintraege(d.karten) });
+    if (neu.eigen !== deck.eigen) {
+      // Herausgenommene Karten gehören jetzt nur noch zur Sammlung.
+      deck.eigen = neu.eigen;
+      zeigeEigen();
+      await zustand.ladeSammlung();
+    }
+    return neu;
+  };
   const flaeche = deckFlaeche(deck, { beiAenderung: speichere });
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', { class: 'decktitel' }, h('input', { type: 'text', class: 'titel', value: deck.name, maxlength: 120, 'aria-label': tr('Name des Decks'), oninput: verzoegert((e) => {
@@ -118,10 +137,7 @@ export async function zeigeDeck(ziel, id) {
     }, 500) }), formatWahl(deck.format, async (w) => {
       kopf.format = w;
       if (await versuche(() => speichere(flaeche.deck()))) zeigeDeck(ziel, id);
-    }), h('label', { class: 'haken', title: tr('Einschalten, wenn dir die Karten dieses Decks gehören, aber nicht in deiner Sammlungsliste stehen.') }, h('input', { type: 'checkbox', checked: deck.eigen > 0, onchange: async (e) => {
-      if (await versuche(() => mtg.dienst('deckBesitz', id, e.target.checked))) await zustand.ladeSammlung();
-      zeigeDeck(ziel, id);
-    } }), deck.eigen ? tr`${mehrzahl(deck.eigen, tr('Karte'), tr('Karten'))} aus diesem Deck zählen zusätzlich zur Sammlung` : tr('Karten dieses Decks zusätzlich zur Sammlung zählen'))),
+    }), h('label', { class: 'haken', title: tr('Einschalten, wenn dir die Karten dieses Decks gehören, aber nicht in deiner Sammlungsliste stehen.') }, eigenFeld, eigenText)),
       h('div', { class: 'knoepfe' }, h('button', { onclick: () => kopiereDeck(flaeche.deck()) }, tr('Liste kopieren')), h('button', { onclick: async () => {
         const datei = await versuche(() => mtg.deckExportieren(id));
         if (datei) melde(tr`Gespeichert unter ${datei}`, 'gut');

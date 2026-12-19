@@ -102,6 +102,12 @@ class Sammlung {
     return uid;
   }
 
+  /** Nimmt Karten auf, die aus einem Deck herausgenommen wurden. */
+  uebernimm(karten) {
+    for (const { druck, foil, anzahl, seit } of karten) this.ablegen({ ...this.neuerEintrag({ druck, foil, anzahl }), hinzugefuegt: seit });
+    this.speichern();
+  }
+
   ablegen(neu) {
     const gleich = this.eintraege.find((e) => this.schluessel(e) === this.schluessel(neu));
     if (gleich) gleich.anzahl += neu.anzahl;

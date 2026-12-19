@@ -220,9 +220,9 @@ test('Karten in eigenen Decks zählen zur Sammlung, auch nach Änderungen am Dec
   assert.equal(s.bestand().get(a.id).anzahl, 3);
   assert.equal(s.listenbestand().get(a.id).anzahl, 1);
   assert.deepEqual(s.ansicht().map((e) => [e.name, e.anzahl, e.foil, e.setName, e.deck?.name ?? null]), [['Füllkarte 1', 1, 'normal', 'Testset', null], ['Füllkarte 1', 2, 'foil', 'Testset', 'Meins']]);
-  // Eine eingetauschte Karte wird nicht zu Besitz, die herausgenommene bleibt es.
-  d.speichern({ id: deck.id, name: 'Meins', format: 'modern', karten: [{ karte: b.id, anzahl: 2, zone: 'haupt' }] });
-  assert.equal(s.bestand().get(a.id).anzahl, 3);
+  // Eine eingetauschte Karte wird nicht zu Besitz.
+  d.speichern({ id: deck.id, name: 'Meins', format: 'modern', karten: [...karten, { karte: b.id, anzahl: 2, zone: 'haupt' }] });
+  d.gibHerausgenommeneFrei(() => assert.fail('Es wurde nichts herausgenommen'));
   assert.equal(s.bestand().has(b.id), false);
   await s.importiere(`Name,Scryfall ID,Quantity\nFüllkarte 2,${b.druck},1`, 'ersetzen');
   assert.equal(s.bestand().get(a.id).anzahl, 2);
@@ -230,6 +230,31 @@ test('Karten in eigenen Decks zählen zur Sammlung, auch nach Änderungen am Dec
   assert.deepEqual(new Decks(ordner, bank).orte().get(b.id), ['Meins']);
   d.setzeBesitz(deck.id, false);
   assert.equal(s.bestand().has(a.id), false);
+});
+
+test('Aus dem Deck genommene Karten stehen danach nur noch in der Sammlung', async () => {
+  const { bank, ordner } = await bankMit(ZWEI_DRUCKE);
+  const d = new Decks(ordner, bank);
+  const s = new Sammlung(ordner, bank, () => d.eigeneKarten());
+  const x = uuid(1020);
+  const karten = [{ karte: x, anzahl: 2, zone: 'haupt', druck: uuid(20), foil: 'normal' }, { karte: x, anzahl: 1, zone: 'haupt', druck: uuid(21), foil: 'foil' }, { karte: uuid(1001), anzahl: 1, zone: 'haupt' }];
+  const { id } = d.speichern({ name: 'Meins', format: 'modern', karten, besitz: karten });
+  const stand = () => s.ansicht().filter((e) => e.karte === x).map((e) => [e.druck, e.foil, e.anzahl, e.deck?.name ?? null]).sort();
+  const aendere = (neu) => {
+    d.speichern({ id, name: 'Meins', format: 'modern', karten: neu });
+    d.gibHerausgenommeneFrei((k) => s.uebernimm(k));
+    assert.equal(s.bestand().get(x).anzahl, 3); // Der Besitz bleibt immer gleich.
+  };
+  aendere([{ ...karten[0], anzahl: 1 }, karten[1], karten[2]]);
+  assert.deepEqual(stand(), [[uuid(20), 'normal', 1, null], [uuid(20), 'normal', 1, 'Meins'], [uuid(21), 'foil', 1, 'Meins']]);
+  aendere([{ ...karten[0], anzahl: 1 }, { ...karten[1], zone: 'vielleicht' }, karten[2]]);
+  assert.deepEqual(stand(), [[uuid(20), 'normal', 1, null], [uuid(20), 'normal', 1, 'Meins'], [uuid(21), 'foil', 1, null]]);
+  aendere([]);
+  assert.deepEqual(stand(), [[uuid(20), 'normal', 2, null], [uuid(21), 'foil', 1, null]]);
+  assert.equal(d.hole(id).besitz, null);
+  assert.equal(new Sammlung(ordner, bank).bestand().get(x).anzahl, 3); // Auch gespeichert, und vom Deck unabhängig.
+  d.loesche(id);
+  assert.equal(s.bestand().get(x).anzahl, 3);
 });
 
 const ZWEI_DRUCKE = [...BASIS, karte(20, 'Zweifach'), { ...karte(20, 'Zweifach'), id: uuid(21), set: 'alt', set_name: 'Altes Set', collector_number: '7a' }];

@@ -3,7 +3,7 @@
 // Ein Deck: { id, name, format, notiz, erstellt, geaendert, karten: [{ karte, anzahl, zone, druck?, foil? }], besitz }
 // druck/foil: gewählte Ausgabe; fehlen sie, wird das Exemplar aus der Sammlung gezeigt.
 // besitz: [{ karte, druck, foil, anzahl }] oder null. Karten, die der Nutzer mit diesem Deck besitzt und die nicht
-// in der Sammlungsliste stehen. Das ist der Stand beim Import; Karten hinzufügen oder tauschen ändert den Besitz nicht.
+// in der Sammlungsliste stehen. Neue Karten im Deck werden nicht zu Besitz; herausgenommene wandern in die Sammlungsliste.
 // Zonen: 'kommandeur' | 'haupt' | 'side' | 'vielleicht'
 
 const crypto = require('node:crypto');
@@ -171,6 +171,39 @@ class Decks {
   /** Alle Karten, die über Decks zur Sammlung gehören. */
   eigeneKarten() {
     return this.liste.flatMap((d) => (d.besitz ?? []).map((e) => ({ ...e, uid: `deck:${d.id}:${e.druck}:${e.foil}`, deck: { id: d.id, name: d.name }, seit: d.erstellt })));
+  }
+
+  /**
+   * Übergibt Karten, die über ein Deck zum Besitz gehören, aber nicht mehr darin stecken, an die Sammlungsliste.
+   * ablegen(karten) speichert sie dort, bevor sie hier verschwinden: Bei einem Absturz geht so keine Karte verloren.
+   */
+  gibHerausgenommeneFrei(ablegen) {
+    const frei = [];
+    const neu = new Map();
+    for (const d of this.liste) {
+      if (!d.besitz) continue;
+      const imDeck = d.karten.filter((e) => e.zone !== 'vielleicht');
+      const behalten = new Map(d.besitz.map((e) => [e, 0]));
+      const platz = new Map();
+      for (const e of imDeck) platz.set(e.karte, (platz.get(e.karte) ?? 0) + e.anzahl);
+      const behalte = (e, n) => {
+        const m = Math.min(n, e.anzahl - behalten.get(e), platz.get(e.karte) ?? 0);
+        behalten.set(e, behalten.get(e) + m);
+        platz.set(e.karte, (platz.get(e.karte) ?? 0) - m);
+      };
+      // Im Deck bleiben zuerst genau die Ausgaben, die dort gewählt sind.
+      for (const e of d.besitz) behalte(e, imDeck.filter((x) => x.druck === e.druck && (x.foil ?? 'normal') === e.foil).reduce((s, x) => s + x.anzahl, 0));
+      for (const e of d.besitz) behalte(e, e.anzahl);
+      const raus = d.besitz.map((e) => ({ ...e, anzahl: e.anzahl - behalten.get(e), seit: d.erstellt })).filter((e) => e.anzahl && this.bank.drucke.has(e.druck));
+      if (!raus.length) continue;
+      frei.push(...raus);
+      const rest = d.besitz.map((e) => (this.bank.drucke.has(e.druck) ? { ...e, anzahl: behalten.get(e) } : e)).filter((e) => e.anzahl);
+      neu.set(d, rest.length ? rest : null);
+    }
+    if (!frei.length) return;
+    ablegen(frei);
+    for (const [d, besitz] of neu) d.besitz = besitz;
+    this.sichern();
   }
 
   loesche(id) {
