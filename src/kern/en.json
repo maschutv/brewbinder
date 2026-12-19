@@ -531,5 +531,15 @@
   "Karten tauschen?": "Swap cards?",
   "Raus": "Out",
   "Rein": "In",
-  "Nicht mehr im Deck: {0}": "No longer in the deck: {0}"
+  "Nicht mehr im Deck: {0}": "No longer in the deck: {0}",
+  "Commander entfernen?": "Remove the commander?",
+  "{0} wird aus diesem Deck entfernt. Deine Sammlung bleibt unverändert.": "{0} will be removed from this deck. Your collection stays the same.",
+  "Entfernen": "Remove",
+  "{0} ist jetzt der Commander.": "{0} is now the commander.",
+  "Aus diesem Deck": "From this deck",
+  "Alle möglichen Commander": "All possible commanders",
+  "Verschieben": "Move",
+  "Dieses Deck hat noch keinen Commander.": "This deck has no commander yet.",
+  "Zuklappen": "Collapse",
+  "Aufklappen": "Expand"
 }

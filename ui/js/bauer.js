@@ -1,9 +1,10 @@
 // Ansicht „Deckbauer“: Format wählen, Kommandeur oder Turnierdeck wählen, Wünsche angeben, Deck erhalten.
 
 import { tr, GEBIET } from './sprache.js';
-import { mtg, h, setze, zahl, euro, prozent, kartenbild, farbpunkte, auswahl, melde, versuche, verzoegert, nurLetzte, warteAnzeige, verbergeVorschau } from './basis.js';
+import { mtg, h, setze, zahl, euro, prozent, kartenbild, farbpunkte, auswahl, melde, versuche, warteAnzeige, verbergeVorschau } from './basis.js';
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
+import { kartenwahl } from './kartenwahl.js';
 import { kopiereDeck } from './decks.js';
 
 const wahl = { format: 'commander', kommandeure: [], thema: '', stufe: 3, kombos: false, nurFreie: false, maxPreis: '', zukauf: 0, budget: '' };
@@ -41,20 +42,6 @@ export async function zeigeBauer(ziel, { kommandeur = null } = {}) {
 }
 
 // ---------- Kommandeur ----------
-
-function kartenwahl({ titel, laden, beiWahl, zusatz = null, mitAlle = true }) {
-  const gitter = h('div', { class: 'gitter mittel' });
-  const suche = nurLetzte();
-  let text = '';
-  let nurSammlung = true;
-  const lade = () => suche(() => laden(text, nurSammlung), (liste) => setze(gitter, ...(liste.length
-    ? liste.slice(0, 300).map((k) => h('button', { class: `karte ${k.besitz === 0 ? 'fremd' : ''}`, title: k.name, onclick: () => beiWahl(k) }, h('span', { class: 'bild' }, kartenbild(k.druck, k.name)), h('span', { class: 'unter' }, h('span', { class: 'name' }, k.name), k.besitz === 0 && h('span', { class: 'preis' }, euro(k.preis)))))
-    : [h('div', { class: 'leer' }, h('p', {}, tr('Keine passende Karte gefunden.')))])));
-  lade();
-  return [h('div', { class: 'schritt' }, h('h2', {}, titel), zusatz,
-    h('input', { type: 'search', placeholder: tr('Nach Namen suchen'), 'aria-label': tr('Nach Namen suchen'), oninput: verzoegert((e) => { text = e.target.value; lade(); }) }),
-    mitAlle && h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { nurSammlung = e.target.checked; lade(); } }), tr('nur aus meiner Sammlung'))), gitter];
-}
 
 function zeigeKommandeure(ziel, koerper, partnerVon = null) {
   const art = zustand.format(wahl.format).kommandeur;

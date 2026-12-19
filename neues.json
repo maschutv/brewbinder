@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.6.0",
+    "de": [
+      "Fehlt einem Deck der Commander, wählst du ihn jetzt oben in der Deckliste mit „Commander wählen“.",
+      "Bevor ein Commander aus dem Deck entfernt wird, fragt die App nach. Deine Sammlung bleibt dabei immer unverändert.",
+      "Vorschläge, Analyse und Combos lassen sich zuklappen: Klick noch einmal auf den offenen Reiter. Dann hat die Deckliste den ganzen Platz.",
+      "Die Kartendetails schließen sich, wenn du auf eine freie Fläche klickst.",
+      "Auch in der Bilderansicht verschiebst du Karten jetzt ins Maybeboard, ins Sideboard oder auf den Platz des Commanders."
+    ],
+    "en": [
+      "If a deck has no commander, you can now pick one at the top of the deck list with \"Choose a commander\".",
+      "The app asks before a commander is removed from a deck. Your collection always stays the same.",
+      "Suggestions, analysis and combos can be collapsed: click the open tab again. The deck list then gets all the space.",
+      "Card details close when you click on an empty area.",
+      "In the image view you can now also move cards to the maybeboard, the sideboard or the commander slot."
+    ]
+  },
+  {
     "version": "2.5.0",
     "de": [
       "Updates installierst du jetzt direkt dort, wo du nach ihnen suchst. Ein Balken zeigt, wie weit das Laden ist.",

@@ -85,6 +85,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !document.querySelector('dialog[open]')) schliesseDetail();
 });
 
+// Ein Klick auf eine freie Fläche schließt die Kartendetails. Wer dabei Text markiert hat, wollte das nicht.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#seite, dialog, button, a, input, select, textarea, label, summary') && getSelection().isCollapsed) schliesseDetail();
+});
+
 document.getElementById('ueber').addEventListener('click', () => versuche(zeigeUeber));
 
 uebersetzeSeite();

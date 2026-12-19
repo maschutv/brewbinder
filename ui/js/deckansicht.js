@@ -1,13 +1,15 @@
 // Die Arbeitsfläche für ein Deck. Wird für gespeicherte Decks und für frische Entwürfe aus dem Deckbauer benutzt.
 
 import { tr, GEBIET } from './sprache.js';
-import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige } from './basis.js';
+import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige, dialog } from './basis.js';
 import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
 import { zeigeDetail } from './detail.js';
 import { oeffneAusgabewechsel } from './druckwahl.js';
+import { kartenwahl } from './kartenwahl.js';
 
 const summe = (l) => l.reduce((s, k) => s + k.anzahl, 0);
 let darstellung = 'liste';
+let auswertungOffen = localStorage.getItem('auswertung') !== 'zu';
 
 /**
  * deck: Ansicht aus dem Dienst; beiAenderung(deck): wird nach jeder Änderung aufgerufen und liefert die neu berechnete Ansicht.
@@ -34,12 +36,34 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     ladeKombosBald();
     return true;
   };
-  const aendere = (k, d) => uebernimm(deck.karten.map((x) => (x === k ? { ...x, anzahl: x.anzahl + d } : x)).filter((x) => x.anzahl > 0));
+  const aendere = async (k, d) => {
+    if (k.zone === 'kommandeur' && k.anzahl + d < 1 && !(await bestaetige(tr('Commander entfernen?'), tr`${k.name} wird aus diesem Deck entfernt. Deine Sammlung bleibt unverändert.`, tr('Entfernen')))) return false;
+    return uebernimm(deck.karten.map((x) => (x === k ? { ...x, anzahl: x.anzahl + d } : x)).filter((x) => x.anzahl > 0));
+  };
   const fuegeEin = (karte) => {
     const da = deck.karten.find((k) => k.karte === karte && k.zone === 'haupt');
     return da ? aendere(da, 1) : uebernimm([...deck.karten, { karte, zone: 'haupt', anzahl: 1 }]);
   };
   const verschiebe = (k, zone) => uebernimm(deck.karten.map((x) => (x === k ? { ...x, zone } : x))); // Gleiche Einträge fasst der Dienst zusammen.
+
+  /** Macht eine Karte zum Commander. Steckt sie schon im Deck, wechselt ein Exemplar den Platz, sonst kommt sie dazu. */
+  const setzeCommander = (karte) => {
+    const da = ['haupt', 'side', 'vielleicht'].map((z) => deck.karten.find((k) => k.karte === karte && k.zone === z)).find(Boolean);
+    return uebernimm([...deck.karten.map((k) => (k === da ? { ...k, anzahl: k.anzahl - 1 } : k)).filter((k) => k.anzahl > 0), { ...(da ?? { karte }), zone: 'kommandeur', anzahl: 1 }]);
+  };
+  const waehleCommander = () => {
+    const passend = (k) => deck.karten.filter((x) => [...x.ident].every((f) => k.ident.includes(f))).length;
+    // Zuerst die Karten, zu deren Farben das Deck am besten passt.
+    const imDeck = [...new Map(deck.karten.filter((k) => k.kannFuehren).map((k) => [k.karte, k])).values()].map((k) => [k, passend(k)]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    const nimm = async (k) => {
+      if (!(await setzeCommander(k.karte))) return;
+      d.zu();
+      melde(tr`${k.name} ist jetzt der Commander.`, 'gut');
+    };
+    const d = dialog(tr('Commander wählen'), h('div', { class: 'inhalt' },
+      imDeck.length > 0 && [h('h3', {}, tr('Aus diesem Deck')), h('div', { class: 'gitter klein' }, imDeck.map((k) => h('button', { class: 'karte', title: k.name, onclick: () => nimm(k) }, h('span', { class: 'bild' }, kartenbild(k.druck, k.name)))))],
+      kartenwahl({ titel: tr('Alle möglichen Commander'), laden: (text, nurSammlung) => mtg.dienst('kommandeure', { format: deck.format, nurSammlung, text }), beiWahl: nimm })), { breit: true });
+  };
 
   const wechsleAusgabe = (k) => oeffneAusgabewechsel({
     karte: k.karte, name: k.name, start: k, felder: 'ausgabe',
@@ -60,6 +84,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
   // ---------- linke Seite: Karten ----------
 
   const zaehler = (k) => h('span', { class: 'zaehler' }, h('button', { 'aria-label': tr`${k.name}: eine weniger`, onclick: () => aendere(k, -1) }, '−'), h('span', {}, k.anzahl), h('button', { 'aria-label': tr`${k.name}: eine mehr`, onclick: () => aendere(k, 1) }, '+'));
+  const zonenwahl = (k) => h('select', { class: 'zone', title: tr('Verschieben'), 'aria-label': tr`${k.name} verschieben`, onchange: (e) => verschiebe(k, e.target.value) }, zonen().map(([z, t]) => h('option', { value: z, selected: z === k.zone }, t)));
   const zeile = (k) => {
     const el = h('div', { class: `deckzeile ${k.fehlt ? 'fehlt' : ''}` },
       zaehler(k),
@@ -67,12 +92,12 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       k.fehlt > 0 ? h('span', { class: 'marke warn', title: tr`Davon besitzt du ${k.besitz}` }, tr`fehlt ${k.fehlt}× · ${euro(k.preis)}`) : k.woanders > 0 && k.besitz - k.woanders < k.anzahl ? h('span', { class: 'marke', title: tr`Steckt in: ${k.orte.join(', ')}` }, k.orte.length === 1 ? tr`in „${k.orte[0]}“` : tr`in ${k.orte.length} Decks`) : null,
       h('button', { class: `ausgabe ${k.foil !== 'normal' ? 'foiltext' : ''}`, title: tr`${k.setName}, Nr. ${k.nr}\nEdition, Artwork oder Foil ändern`, onclick: () => wechsleAusgabe(k) }, `${k.set.toUpperCase()}${k.foil === 'normal' ? '' : k.foil === 'foil' ? ' Foil' : ' Etched'}`),
       mana(k.kosten),
-      h('select', { class: 'zone', 'aria-label': tr`${k.name} verschieben`, onchange: (e) => verschiebe(k, e.target.value) }, zonen().map(([z, t]) => h('option', { value: z, selected: z === k.zone }, t))));
+      zonenwahl(k));
     return el;
   };
   const kachel = (k) => h('div', { class: 'deckkachel' }, mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }); } },
     h('span', { class: 'bild' }, kartenbild(k.druck, k.name),
-      k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck), zaehler(k));
+      k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck), h('div', { class: 'unterbild' }, zaehler(k), zonenwahl(k)));
   const zonen = () => {
     const f = zustand.format(deck.format);
     return [f.kommandeur && ['kommandeur', 'Commander'], ['haupt', tr('Maindeck')], f.side !== 0 && ['side', 'Sideboard'], ['vielleicht', 'Maybeboard']].filter(Boolean);
@@ -131,7 +156,8 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
         await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.name}`).join('\n'));
         melde(tr('Einkaufsliste kopiert. Du kannst sie bei Cardmarket als Wunschliste einfügen.'), 'gut');
       }) }, tr('Einkaufsliste kopieren')))),
-      block('Commander', zone('kommandeur')),
+      block('Commander', zone('kommandeur')) || (zustand.format(deck.format).kommandeur && h('div', { class: 'block' }, h('h3', {}, 'Commander'),
+        h('div', { class: 'ohnecommander' }, h('p', {}, tr('Dieses Deck hat noch keinen Commander.')), h('button', { class: 'haupt', onclick: waehleCommander }, tr('Commander wählen'))))),
       ...GRUPPEN.map(([, t]) => t).concat(tr('Weitere')).map((t) => block(t, nachGruppe.get(t) ?? [])).filter(Boolean),
       block('Sideboard', zone('side')) || '', block('Maybeboard', zone('vielleicht')) || '',
     );
@@ -271,8 +297,20 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
   const rechtsInhalt = h('div', { class: 'reiterinhalt' });
   function zeichneRechts() {
     const reiterListe = [['vorschlaege', tr('Vorschläge')], ['analyse', tr('Analyse')], ['kombos', kombos ? `Combos (${kombos.length})` : 'Combos']];
-    setze(rechts, h('div', { class: 'reiter', role: 'tablist' }, reiterListe.map(([r, t]) => h('button', { role: 'tab', 'aria-selected': String(r === reiter), onclick: () => { reiter = r; zeichneRechts(); } }, t))), rechtsInhalt);
-    setze(rechtsInhalt, { vorschlaege: vorschlagsliste, analyse, kombos: komboListe }[reiter]());
+    huelle.classList.toggle('zu', !auswertungOffen);
+    const klappe = (auf) => {
+      auswertungOffen = auf;
+      localStorage.setItem('auswertung', auf ? 'offen' : 'zu');
+    };
+    // Ein Klick auf den offenen Reiter klappt die Auswertung zu, jeder Klick auf einen Reiter wieder auf.
+    const waehle = (r) => {
+      klappe(!auswertungOffen || r !== reiter);
+      reiter = r;
+      zeichneRechts();
+    };
+    setze(rechts, h('div', { class: 'reiter' }, reiterListe.map(([r, t]) => h('button', { 'aria-expanded': String(auswertungOffen && r === reiter), onclick: () => waehle(r) }, t)),
+      h('button', { class: 'klappe', title: auswertungOffen ? tr('Zuklappen') : tr('Aufklappen'), 'aria-label': auswertungOffen ? tr('Zuklappen') : tr('Aufklappen'), onclick: () => { klappe(!auswertungOffen); zeichneRechts(); } }, auswertungOffen ? '▸' : '◂')), auswertungOffen && rechtsInhalt);
+    if (auswertungOffen) setze(rechtsInhalt, { vorschlaege: vorschlagsliste, analyse, kombos: komboListe }[reiter]());
   }
   function zeichneRechtsRuhig() {
     const oben = rechts.scrollTop;

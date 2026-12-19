@@ -153,6 +153,12 @@ input.titel:hover, input.titel:focus { border-color: var(--linie); background: v
 .deckkarte .mana { margin-left: 8px; }
 .deckflaeche { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 420px); gap: 28px; align-items: start; }
 .deckseite { position: sticky; top: 0; max-height: calc(100vh - 48px); overflow-y: auto; background: var(--flaeche); border-radius: var(--radius); padding: 0 18px 20px; }
+.deckflaeche.zu { grid-template-columns: minmax(0, 1fr); position: relative; }
+.zu .deckseite { position: absolute; right: 0; top: 0; padding: 0; background: none; z-index: 4; }
+.zu .reiter { padding: 0; background: none; }
+.zu .decksuche { padding-right: 370px; }
+.zu .reiter button { border-color: var(--linie); }
+.reiter .klappe { margin-left: auto; padding: 0 10px; font-size: 22px; line-height: 1; color: var(--leise); }
 .decksuche { display: flex; align-items: center; gap: 14px; position: relative; margin-bottom: 14px; }
 .decksuche > input { flex: 1; max-width: 420px; }
 .vorschlagsliste { position: absolute; top: 100%; left: 0; margin-top: 4px; width: min(520px, 100%); max-height: 420px; overflow-y: auto; background: var(--flaeche2); border: 1px solid var(--linie); border-radius: var(--radius); z-index: 10; padding: 6px; box-shadow: 0 12px 30px #0008; }
@@ -192,9 +198,14 @@ button:disabled:hover { border-color: var(--linie); }
 .deckzeile .zaehler button { background: none; border-color: transparent; color: var(--leise); }
 .deckzeile:hover .zaehler button { color: var(--text); }
 .deckkachel .karte { width: 100%; }
-.deckkachel .zaehler { display: flex; margin: 5px 0 6px; }
-.deckkachel .zaehler button { padding: 0; flex: 0 0 34px; line-height: 26px; }
-.deckkachel .zaehler span { flex: 1; }
+.unterbild { display: flex; align-items: center; gap: 2px; margin: 5px 0 6px; }
+.deckkachel .zaehler { display: flex; flex: 1; min-width: 0; }
+.deckkachel .zone { width: 24px; padding: 2px 0; background: none; border-color: transparent; color: transparent; }
+.deckkachel .zone option { color: var(--text); background: var(--flaeche2); }
+.deckkachel:hover .zone, .deckkachel .zone:focus-visible { border-color: var(--linie); }
+.deckkachel .zaehler button { padding: 0; flex: 0 0 30px; line-height: 26px; }
+.deckkachel .zaehler span { flex: 1; min-width: 0; }
+.ohnecommander { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; }
 .deckzeile .zone { grid-column: 6; width: 26px; padding: 2px; border-color: transparent; background: none; color: transparent; }
 .deckzeile .zone option { color: var(--text); background: var(--flaeche2); }
 .deckzeile:hover .zone, .deckzeile .zone:focus-visible { border-color: var(--linie); }
@@ -217,7 +228,7 @@ button:disabled:hover { border-color: var(--linie); }
 /* Auswertung */
 .reiter { display: flex; gap: 4px; position: sticky; top: 0; background: var(--flaeche); padding: 12px 0 10px; z-index: 2; }
 .reiter button { background: none; border-color: transparent; padding: 5px 11px; }
-.reiter button[aria-selected='true'] { background: var(--flaeche2); font-weight: 600; }
+.reiter button[aria-expanded='true'] { background: var(--flaeche2); font-weight: 600; }
 .reiterinhalt h3 { margin: 20px 0 8px; }
 .reiterinhalt > div > button { margin-top: 16px; }
 .kennzahlen { display: flex; gap: 26px; margin: 16px 0 6px; }

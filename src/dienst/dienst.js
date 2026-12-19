@@ -81,7 +81,7 @@ function deckAnsicht(deck) {
       verbraucht.set(k.id, (verbraucht.get(k.id) ?? 0) + e.anzahl);
       return {
         ...e, ...a, druck: druck.id, rueck: druck.rueck, foil: e.foil ?? (e.druck ? 'normal' : a.foil), gewaehlt: Boolean(e.druck), set: druck.set, setName: bank.setName(druck.set), nr: druck.nr,
-        fehlt: Math.max(0, e.anzahl - rest), woanders: a.besitz === null ? 0 : belegt.get(k.id) ?? 0, orte: orte.get(k.id) ?? [],
+        kannFuehren: darfAnfuehren(k, deck.format), fehlt: Math.max(0, e.anzahl - rest), woanders: a.besitz === null ? 0 : belegt.get(k.id) ?? 0, orte: orte.get(k.id) ?? [],
       };
     });
   const zone = (z) => zonenliste(deck, z, bank);
