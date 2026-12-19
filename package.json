@@ -1,0 +1,53 @@
+{
+  "name": "brewbinder",
+  "productName": "Brewbinder",
+  "version": "2.3.0",
+  "description": "Magic-Sammlung mit Bildern, Deckverwaltung und Deckbauer",
+  "main": "main.js",
+  "private": true,
+  "author": "Privates Projekt",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "build": "electron-builder --win dir && node tools/bereitstellen.js",
+    "paket": "electron-builder --win dir && node tools/paket.js"
+  },
+  "build": {
+    "appId": "de.privat.brewbinder",
+    "productName": "Brewbinder",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "ui/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico"
+    },
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

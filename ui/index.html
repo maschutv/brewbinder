@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' karte:; base-uri 'none'; form-action 'none'" />
+    <title>Brewbinder</title>
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <nav id="leiste" aria-label="Hauptbereiche">
+      <div class="marke"><img src="symbol.png" alt="" width="36" height="36" />Brewbinder</div>
+      <button data-ziel="sammlung" data-text>Sammlung</button>
+      <button data-ziel="decks" data-text>Decks</button>
+      <button data-ziel="bauer" data-text>Deckbauer</button>
+      <div class="fuss">
+        <div id="update" role="status"></div>
+        <div id="datenstand"></div>
+        <button class="leise" id="ueber" data-text>Über / Fehler melden</button>
+        <div id="sprachwahl"></div>
+      </div>
+    </nav>
+    <main id="inhalt" tabindex="-1"></main>
+    <aside id="seite" hidden aria-label="Kartendetails"></aside>
+    <img id="vorschau" alt="" hidden />
+    <div id="meldungen" popover="manual" role="status" aria-live="polite"></div>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

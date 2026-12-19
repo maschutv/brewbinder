@@ -1,0 +1,304 @@
+// Electron-Hauptprozess: Fenster, Dateidialoge, Bilder. Die Fachlogik liegt im Hintergrunddienst (src/dienst).
+//
+// Sicherheit (nach der Electron-Sicherheits-Checkliste):
+//  - Die Oberfläche hat keinen Node-Zugriff: nodeIntegration aus, contextIsolation an, Sandbox an.
+//  - Sie erreicht nur die wenigen Funktionen aus preload.js; der Dienst prüft jede Anfrage gegen eine feste Liste.
+//  - Inhalte kommen über app:// aus dem Ordner „ui“, Bilder über karte:// aus einem Zwischenspeicher.
+//  - Die Oberfläche selbst darf nicht ins Netz; Navigation, neue Fenster, Downloads und Berechtigungen sind gesperrt.
+
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, protocol, session, shell } = require('electron');
+const { tr, sprache, setzeSprache, SPRACHEN, WOERTER } = require('./src/kern/sprache.js');
+const { liesJson, schreibeJson } = require('./src/kern/speicher.js');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { Worker } = require('node:worker_threads');
+const originalDateien = require('original-fs');
+const { Aktualisierer, helfe } = require('./src/kern/aktualisierer.js');
+const { helferZiel } = require('./src/kern/update.js');
+const { Warteschlange } = require('./src/kern/warteschlange.js');
+const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('./src/kern/adressen.js');
+
+const UI = path.join(__dirname, 'ui');
+const START = 'app://ui/index.html';
+
+// Alle Daten liegen neben dem Programm: Der Ordner lässt sich als Ganzes verschieben und sichern.
+const DATEN = app.isPackaged ? path.join(path.dirname(app.getPath('exe')), 'Daten') : process.env.MTG_DATEN ?? path.join(__dirname, 'daten-entwicklung');
+const EINSTELLUNGEN = path.join(DATEN, 'einstellungen.json');
+// Als Update-Helfer läuft die neue Version kurz ohne Fenster und legt neben sich keine eigenen Daten an.
+const ZIEL = app.isPackaged ? helferZiel(originalDateien, app.getPath('exe')) : null;
+if (ZIEL) app.setPath('userData', path.join(os.tmpdir(), 'brewbinder-update'));
+else {
+  fs.mkdirSync(DATEN, { recursive: true });
+  app.setPath('userData', path.join(DATEN, 'Browser'));
+}
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'karte', privileges: { standard: true, secure: true } },
+]);
+
+// ---------- Hintergrunddienst ----------
+
+let fenster = null;
+let dienst = null;
+let laufnummer = 0;
+const offen = new Map();
+
+function starteDienst() {
+  dienst = new Worker(path.join(__dirname, 'src', 'dienst', 'dienst.js'), { workerData: { ordner: DATEN, sprache: sprache() } });
+  dienst.on('message', (m) => {
+    if (m.ereignis) return fenster?.webContents.send('ereignis', m);
+    const anfrage = offen.get(m.nr);
+    offen.delete(m.nr);
+    anfrage?.(m);
+  });
+  dienst.on('error', (f) => {
+    for (const antwort of offen.values()) antwort({ fehler: tr`Der Hintergrunddienst ist abgestürzt: ${f.message}` });
+    offen.clear();
+    dialog.showErrorBox('Brewbinder', tr`Der Hintergrunddienst konnte nicht arbeiten:\n${f.message}\n\nDeine Daten liegen unverändert in:\n${DATEN}`);
+  });
+}
+
+const frage = (methode, ...args) => new Promise((fertig) => {
+  const nr = ++laufnummer;
+  offen.set(nr, fertig);
+  dienst.postMessage({ nr, methode, args });
+});
+
+const aktualisierer = new Aktualisierer({
+  dateien: originalDateien, daten: DATEN, version: app.getVersion(),
+  holen: (adresse, wahl) => net.fetch(adresse, { ...wahl, bypassCustomProtocolHandlers: true }),
+  melde: (stand) => fenster?.webContents.send('ereignis', { ereignis: 'update', stand }),
+});
+
+function ladeSprache() {
+  let gemerkt = null;
+  try {
+    gemerkt = liesJson(EINSTELLUNGEN)?.sprache;
+  } catch {
+    // Beschädigte Einstellungen sind kein Grund, nicht zu starten.
+  }
+  setzeSprache(SPRACHEN.includes(gemerkt) ? gemerkt : app.getLocale().startsWith('de') ? 'de' : 'en');
+}
+
+/** Dienst und Oberfläche in der neuen Sprache neu starten; laufende Änderungen werden vorher fertig gespeichert. */
+async function wechsleSprache(neu) {
+  if (neu === sprache()) return;
+  setzeSprache(neu);
+  schreibeJson(EINSTELLUNGEN, { sprache: neu });
+  await frage('status');
+  await dienst.terminate();
+  for (const antwort of offen.values()) antwort({ fehler: tr('Das Programm wird neu gestartet.') });
+  offen.clear();
+  starteDienst();
+  fenster?.webContents.reload();
+}
+
+/** Nur die eigene Oberfläche darf Anfragen stellen. */
+const bediene = (kanal, fn) => ipcMain.handle(kanal, (e, ...args) => {
+  if (e.senderFrame?.url !== START) return { fehler: tr('Nicht erlaubt.') };
+  return fn(...args);
+});
+
+function registriereAnfragen() {
+  bediene('dienst', (methode, args) => frage(String(methode), ...(Array.isArray(args) ? args : [])));
+
+  bediene('sprache', () => ({ wert: { sprache: sprache(), woerter: WOERTER[sprache()] } }));
+  bediene('programm', () => ({ wert: { version: app.getVersion(), windows: os.release() } }));
+  bediene('sprache-setzen', async (neu) => {
+    if (!SPRACHEN.includes(neu)) return { fehler: tr('Nicht erlaubt.') };
+    await wechsleSprache(neu);
+    return { wert: true };
+  });
+
+  bediene('update-stand', () => ({ wert: aktualisierer.stand }));
+  bediene('update-suchen', async () => {
+    if (!app.isPackaged) return { fehler: tr('Updates gibt es nur in der fertigen App.') };
+    try {
+      return { wert: await aktualisierer.suche() };
+    } catch {
+      return { fehler: tr('Das Update konnte nicht geladen werden. Bitte später noch einmal versuchen.') };
+    }
+  });
+  bediene('update-neustart', async () => {
+    if (aktualisierer.stand.art !== 'bereit') return { fehler: tr('Nicht erlaubt.') };
+    // Laufende Änderungen werden vorher fertig gespeichert.
+    await frage('status');
+    aktualisierer.neustart = true;
+    app.quit();
+    return { wert: true };
+  });
+
+  bediene('csv-importieren', async (modus) => {
+    const wahl = await dialog.showOpenDialog(fenster, { title: tr('ManaBox-Export auswählen'), filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }], properties: ['openFile'] });
+    if (wahl.canceled) return { wert: null };
+    const [datei] = wahl.filePaths;
+    if ((await fs.promises.stat(datei)).size > 50e6) return { fehler: tr('Die Datei ist zu groß für einen Sammlungs-Export.') };
+    return frage('importCsv', await fs.promises.readFile(datei, 'utf8'), modus);
+  });
+
+  bediene('deckdateien-oeffnen', async () => {
+    const wahl = await dialog.showOpenDialog(fenster, { title: tr('Decks auswählen (mehrere möglich)'), filters: [{ name: tr('Decklisten'), extensions: ['txt', 'dec'] }], properties: ['openFile', 'multiSelections'] });
+    if (wahl.canceled) return { wert: null };
+    const dateien = [];
+    for (const datei of wahl.filePaths.slice(0, 200)) {
+      if ((await fs.promises.stat(datei)).size > 1e6) return { fehler: tr`„${path.basename(datei)}“ ist zu groß für eine Deckliste.` };
+      dateien.push({ name: path.basename(datei), daten: await fs.promises.readFile(datei) });
+    }
+    return frage('deckdateien', dateien);
+  });
+
+  bediene('deck-exportieren', async (id) => {
+    const antwort = await frage('deckExport', [String(id)]);
+    if (antwort.fehler) return antwort;
+    const [{ datei, text }] = antwort.wert;
+    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Deck für ManaBox exportieren'), defaultPath: datei, filters: [{ name: tr('Textdateien'), extensions: ['txt'] }] });
+    if (wahl.canceled) return { wert: null };
+    await fs.promises.writeFile(wahl.filePath, text);
+    return { wert: wahl.filePath };
+  });
+
+  bediene('decks-exportieren', async () => {
+    const wahl = await dialog.showOpenDialog(fenster, { title: tr('Ordner für die Deck-Dateien auswählen'), properties: ['openDirectory', 'createDirectory'] });
+    if (wahl.canceled) return { wert: null };
+    const antwort = await frage('deckExport');
+    if (antwort.fehler) return antwort;
+    // Immer ein neuer Unterordner, damit nichts Vorhandenes überschrieben wird.
+    const ordner = path.join(wahl.filePaths[0], `ManaBox-Decks ${new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-')}`);
+    await fs.promises.mkdir(ordner);
+    for (const { datei, text } of antwort.wert) await fs.promises.writeFile(path.join(ordner, datei), text);
+    return { wert: { ordner, anzahl: antwort.wert.length } };
+  });
+
+  bediene('csv-exportieren', async (nurNeue) => {
+    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Sammlung exportieren'), defaultPath: `${nurNeue ? tr('Neue-Karten') : tr('Sammlung')}-${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }] });
+    if (wahl.canceled) return { wert: null };
+    const antwort = await frage('exportCsv', Boolean(nurNeue));
+    if (antwort.fehler) return antwort;
+    await fs.promises.writeFile(wahl.filePath, antwort.wert);
+    const fertig = await frage('exportFertig');
+    return fertig.fehler ? fertig : { wert: wahl.filePath };
+  });
+
+  bediene('kopieren', (text) => {
+    clipboard.writeText(String(text));
+    return { wert: true };
+  });
+
+  bediene('link', async (adresse) => {
+    if (!erlaubterLink(adresse)) return { fehler: tr('Dieser Link ist nicht erlaubt.') };
+    await shell.openExternal(adresse);
+    return { wert: true };
+  });
+}
+
+// ---------- Inhalte und Bilder ----------
+
+const fehlt = () => new Response('Nicht gefunden', { status: 404 });
+const ladend = new Map();
+const downloads = new Warteschlange();
+
+async function holeBild(q) {
+  const datei = path.join(DATEN, 'Bilder', q.ablage);
+  try {
+    return await fs.promises.readFile(datei);
+  } catch {
+    // noch nicht gespeichert
+  }
+  if (!ladend.has(datei)) {
+    ladend.set(datei, downloads.hole(async () => {
+      const antwort = await net.fetch(q.quelle, { headers: { 'User-Agent': `Brewbinder/${app.getVersion()}`, Accept: 'image/*' }, bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(30000) });
+      if (!antwort.ok) throw Object.assign(new Error(String(antwort.status)), { endgueltig: antwort.status === 404 });
+      const daten = Buffer.from(await antwort.arrayBuffer());
+      await fs.promises.mkdir(path.dirname(datei), { recursive: true });
+      await fs.promises.writeFile(`${datei}.neu`, daten);
+      await fs.promises.rename(`${datei}.neu`, datei);
+      return daten;
+    }).finally(() => ladend.delete(datei)));
+  }
+  return ladend.get(datei);
+}
+
+function registriereProtokolle() {
+  protocol.handle('app', async (anfrage) => {
+    const ziel = oberflaechenDatei(UI, anfrage.url);
+    if (!ziel) return fehlt();
+    try {
+      return new Response(await fs.promises.readFile(ziel.datei), { headers: { 'content-type': ziel.typ, 'x-content-type-options': 'nosniff' } });
+    } catch {
+      return fehlt();
+    }
+  });
+  protocol.handle('karte', async (anfrage) => {
+    const q = bildQuelle(anfrage.url);
+    if (!q) return fehlt();
+    try {
+      return new Response(await holeBild(q), { headers: { 'content-type': q.typ, 'cache-control': 'max-age=31536000', 'x-content-type-options': 'nosniff' } });
+    } catch (f) {
+      if (!app.isPackaged) console.error('Bild nicht geladen:', q.quelle, f.message);
+      return fehlt();
+    }
+  });
+}
+
+function sperreSitzung() {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((_wc, _recht, antwort) => antwort(false));
+  ses.setPermissionCheckHandler(() => false);
+  ses.on('will-download', (e) => e.preventDefault());
+}
+
+function oeffneFenster() {
+  fenster = new BrowserWindow({
+    width: 1480, height: 940, minWidth: 1080, minHeight: 680, backgroundColor: '#0f191b', title: 'Brewbinder',
+    icon: path.join(__dirname, 'build', 'icon.ico'), show: false, autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,
+      webviewTag: false, spellcheck: false, devTools: !app.isPackaged,
+    },
+  });
+  const wc = fenster.webContents;
+  wc.on('will-navigate', (e) => e.preventDefault());
+  wc.on('before-input-event', (e, taste) => {
+    if (taste.type === 'keyDown' && taste.key === 'F11') {
+      fenster.setFullScreen(!fenster.isFullScreen());
+      e.preventDefault();
+    }
+  });
+  fenster.once('ready-to-show', () => fenster.show());
+  fenster.on('closed', () => (fenster = null));
+  fenster.loadURL(START);
+}
+
+app.on('web-contents-created', (_e, wc) => {
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+});
+
+// Nur eine Instanz: zwei gleichzeitige Programme könnten sich die Sammlung gegenseitig überschreiben.
+if (ZIEL) {
+  helfe({ dateien: originalDateien, exe: app.getPath('exe'), ziel: ZIEL, argumente: process.argv }).finally(() => app.exit());
+} else if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (!fenster) return;
+    if (fenster.isMinimized()) fenster.restore();
+    fenster.focus();
+  });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    ladeSprache();
+    sperreSitzung();
+    registriereProtokolle();
+    registriereAnfragen();
+    starteDienst();
+    oeffneFenster();
+    if (app.isPackaged) aktualisierer.starte();
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => {
+    if (app.isPackaged) aktualisierer.spieleEin();
+  });
+} else {
+  app.quit();
+}

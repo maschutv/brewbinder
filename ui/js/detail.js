@@ -1,0 +1,80 @@
+// Seitenfenster mit allen Angaben zu einer Karte.
+
+import { tr, SPRACHE } from './sprache.js';
+import { mtg, h, setze, euro, kartenbild, mana, regeltext, versuche, zahl } from './basis.js';
+import { zustand, ZUSTAENDE, SPRACHEN, FOIL, nameAus } from './zustand.js';
+import { oeffneHinzufuegen } from './hinzufuegen.js';
+import { oeffneAusgabewechsel } from './druckwahl.js';
+
+const seite = document.getElementById('seite');
+let offen = null;
+
+export function schliesseDetail() {
+  seite.hidden = true;
+  offen = null;
+}
+
+/** uid: bestimmter Eintrag der Sammlung, sonst druck und foil */
+export async function zeigeDetail(id, { druck = null, foil = null, uid = null } = {}) {
+  const k = await versuche(() => mtg.dienst('karteDetail', id));
+  if (!k) return;
+  offen = { id, druck, foil, uid };
+  const eigene = zustand.sammlung.filter((e) => e.karte === id);
+  const gezeigt = eigene.find((e) => e.uid === uid) ?? (druck ? eigene.find((e) => e.druck === druck && (!foil || e.foil === foil)) : eigene[0])
+    ?? { druck: druck ?? k.druck, rueck: k.rueck, foil: foil ?? 'normal' };
+  let hinten = false;
+  const bild = h('div', { class: `grossbild ${gezeigt.foil !== 'normal' ? 'foil' : ''}` }, kartenbild(gezeigt.druck, k.name, { groesse: 'display', sofort: true }));
+  const wende = () => {
+    hinten = !hinten;
+    setze(bild, kartenbild(gezeigt.druck, k.name, { groesse: 'display', seite: hinten ? 'back' : 'front', sofort: true }));
+  };
+
+  const aendere = async (e, n) => {
+    await versuche(() => mtg.dienst('setzeAnzahl', e.uid, n));
+    await zustand.ladeSammlung();
+    if (offen?.id === id) zeigeDetail(id, { uid: e.uid });
+  };
+  const wechsle = (e) => oeffneAusgabewechsel({
+    karte: id, name: k.name, start: e, felder: e.deck ? 'ausgabe' : 'alle',
+    beiWahl: async (neu) => {
+      const neueUid = await versuche(() => mtg.dienst('aendereEintrag', e.uid, neu));
+      if (!neueUid) return false;
+      await zustand.ladeSammlung();
+      if (e.deck) document.dispatchEvent(new Event('deck-geaendert'));
+      zeigeDetail(id, { uid: neueUid });
+      return true;
+    },
+  });
+  const eintrag = (e) => h('li', { class: e === gezeigt ? 'gezeigt' : '' },
+    h('div', {}, h('button', { class: 'link', title: tr('Dieses Exemplar zeigen'), onclick: () => zeigeDetail(id, { uid: e.uid }) }, e.setName),
+      h('small', {}, tr`Nr. ${e.nr} · `, h('b', { class: e.foil !== 'normal' ? 'foiltext' : '' }, nameAus(FOIL, e.foil)), [e.zustand && nameAus(ZUSTAENDE, e.zustand), e.sprache && e.sprache !== 'en' && nameAus(SPRACHEN, e.sprache), euro(e.preis)].filter(Boolean).map((t) => ` · ${t}`)),
+      e.deck && h('small', {}, tr('im Deck '), h('button', { class: 'link', onclick: () => zustand.gehe('deck', e.deck.id) }, e.deck.name)),
+      h('button', { class: 'link klein', onclick: () => wechsle(e) }, tr('Edition oder Foil ändern'))),
+    e.deck ? h('span', { class: 'zaehler' }, h('span', {}, `${e.anzahl}×`)) : h('div', { class: 'zaehler' }, h('button', { 'aria-label': tr('Eine weniger'), onclick: () => aendere(e, e.anzahl - 1) }, '−'), h('span', {}, e.anzahl), h('button', { 'aria-label': tr('Eine mehr'), onclick: () => aendere(e, e.anzahl + 1) }, '+')));
+
+  const formate = k.legal.filter((f) => f.stand !== 'nein');
+  setze(seite,
+    h('button', { class: 'leise schliessen', onclick: schliesseDetail, 'aria-label': tr('Details schließen') }, '✕'),
+    bild,
+    gezeigt.rueck && h('button', { class: 'breit', onclick: wende }, tr('Karte umdrehen')),
+    h('h2', {}, k.name), h('div', { class: 'kosten' }, mana(k.kosten)),
+    h('p', { class: 'typzeile' }, k.typ), h('div', { class: 'regeln' }, regeltext(k.text), (k.sta ?? k.loy) !== null && h('p', { class: 'werte' }, k.sta !== null ? `${k.sta}/${k.wid}` : tr`Loyalität ${k.loy}`)),
+    k.kommandeur && h('button', { class: 'haupt breit', onclick: () => zustand.gehe('bauer', { kommandeur: id }) }, tr('Deck um diesen Commander bauen')),
+    h('h3', {}, tr('In deiner Sammlung')),
+    eigene.length ? h('ul', { class: 'besitz' }, eigene.map(eintrag)) : h('p', { class: 'leise' }, tr('Diese Karte besitzt du noch nicht.')),
+    h('button', { class: 'breit', onclick: () => oeffneHinzufuegen(id, k.name) }, tr('Exemplar hinzufügen')),
+    k.decks.length > 0 && [h('h3', {}, tr('In deinen Decks')), h('ul', { class: 'verweise' }, k.decks.map((d) => h('li', {}, h('button', { class: 'link', onclick: () => zustand.gehe('deck', d.id) }, d.name))))],
+    h('h3', {}, tr('Überblick')),
+    h('p', {}, tr`Günstigster Druck: ${euro(k.preis)}`, k.rang && h('br'), k.rang && tr`EDHREC-Rang: ${zahl(k.rang)}`, k.rollen.length > 0 && h('br'), k.rollen.length > 0 && tr`Rolle im Deck: ${k.rollen.map((r) => zustand.status.rollen[r]).join(', ')}`, k.gc && [h('br'), tr('Steht auf der Game-Changer-Liste')]),
+    h('p', { class: 'formate' }, formate.length ? `Legal in ${formate.map((f) => f.name + (f.stand === 'eingeschraenkt' ? tr(' (eingeschränkt)') : '')).join(', ')}` : tr('In keinem Format legal')),
+    h('div', { class: 'knoepfe' },
+      h('button', { onclick: () => versuche(() => mtg.link(`https://www.cardmarket.com/${SPRACHE}/Magic/Products/Search?searchString=${encodeURIComponent(k.name.split(' // ')[0])}`)) }, 'Cardmarket'),
+      h('button', { onclick: () => versuche(() => mtg.link(`https://scryfall.com/search?q=${encodeURIComponent(`!"${k.name}"`)}`)) }, 'Scryfall')),
+  );
+  seite.hidden = false;
+  seite.scrollTop = 0;
+}
+
+document.addEventListener('sammlung-geaendert', () => {
+  if (offen && !document.querySelector('dialog[open]')) zeigeDetail(offen.id, offen);
+});

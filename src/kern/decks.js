@@ -1,0 +1,208 @@
+// Deckverwaltung: speichern, prüfen, Besitz und Drucke der Karten in Decks.
+//
+// Ein Deck: { id, name, format, notiz, erstellt, geaendert, karten: [{ karte, anzahl, zone, druck?, foil? }], besitz }
+// druck/foil: gewählte Ausgabe; fehlen sie, wird das Exemplar aus der Sammlung gezeigt.
+// besitz: [{ karte, druck, foil, anzahl }] oder null. Karten, die der Nutzer mit diesem Deck besitzt und die nicht
+// in der Sammlungsliste stehen. Das ist der Stand beim Import; Karten hinzufügen oder tauschen ändert den Besitz nicht.
+// Zonen: 'kommandeur' | 'haupt' | 'side' | 'vielleicht'
+
+const crypto = require('node:crypto');
+const { tr } = require('./sprache.js');
+const path = require('node:path');
+const { liesJson, schreibeJson, sichere } = require('./speicher.js');
+const { format, legalitaet } = require('./formate.js');
+const { darfAnfuehren, passtZusammen, istHintergrund, istPlaneswalker } = require('./kommandeur.js');
+const { istStandardland } = require('../deckbau/rollen.js');
+
+const FOIL = ['normal', 'foil', 'etched'];
+const ZONEN = ['kommandeur', 'haupt', 'side', 'vielleicht'];
+const ZAHLWORT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+function maxKopien(karte, formatId) {
+  if (istStandardland(karte) || /A deck can have any number of cards named/.test(karte.text)) return Infinity;
+  const begrenzt = karte.text.match(/A deck can have up to (\w+) cards named/);
+  if (begrenzt) return ZAHLWORT[begrenzt[1]] ?? 1;
+  if (legalitaet(karte, formatId) === 'eingeschraenkt') return 1;
+  return format(formatId).kopien;
+}
+
+/** Liefert alle Regelverstöße eines Decks als lesbare Sätze; leere Liste = spielbereit. */
+function pruefe(deck, bank) {
+  const f = format(deck.format);
+  const fehler = [];
+  const jeZone = Object.fromEntries(ZONEN.map((z) => [z, deck.karten.filter((e) => e.zone === z).map((e) => ({ ...e, k: bank.karte(e.karte) })).filter((e) => e.k)]));
+  const summe = (z) => jeZone[z].reduce((s, e) => s + e.anzahl, 0);
+  const kommandeure = jeZone.kommandeur.map((e) => e.k);
+  const gesamt = summe('haupt') + summe('kommandeur');
+
+  if (f.kommandeur) {
+    if (gesamt !== f.groesse) fehler.push(tr`${gesamt} von ${f.groesse} Karten`);
+    if (f.kommandeur === 'oathbreaker') {
+      const eid = kommandeure.filter(istPlaneswalker);
+      const zauber = kommandeure.filter((k) => /\b(Instant|Sorcery)\b/.test(k.typ));
+      if (eid.length !== 1 || zauber.length !== 1 || kommandeure.length !== 2) fehler.push(tr('Oathbreaker braucht genau einen Planeswalker und einen Signature Spell (Spontanzauber oder Hexerei)'));
+    } else {
+      if (!kommandeure.length) fehler.push(tr('Es fehlt ein Commander'));
+      else if (kommandeure.length > 2) fehler.push(tr('Höchstens zwei Commander'));
+      else if (kommandeure.length === 2 && !passtZusammen(...kommandeure)) fehler.push(tr`${kommandeure[0].name} und ${kommandeure[1].name} dürfen nicht gemeinsam anführen`);
+      else if (kommandeure.length === 1 && istHintergrund(kommandeure[0])) fehler.push(tr('Ein Hintergrund braucht einen Commander mit „Bestimme einen Hintergrund“'));
+      for (const k of kommandeure) if (!darfAnfuehren(k, deck.format)) fehler.push(tr`${k.name} darf in ${f.name} kein Commander sein`);
+    }
+    if (kommandeure.length) {
+      const ident = new Set(kommandeure.flatMap((k) => [...k.ident]));
+      for (const { k } of [...jeZone.haupt, ...jeZone.side]) if ([...k.ident].some((c) => !ident.has(c))) fehler.push(tr`${k.name} passt nicht zur Farbidentität`);
+    }
+  } else if (gesamt < f.groesse) fehler.push(tr`${gesamt} von mindestens ${f.groesse} Karten`);
+  if (summe('side') > f.side) fehler.push(tr`Sideboard: ${summe('side')} von höchstens ${f.side} Karten`);
+
+  const kopien = new Map();
+  for (const z of ['kommandeur', 'haupt', 'side']) for (const e of jeZone[z]) kopien.set(e.k, (kopien.get(e.k) ?? 0) + e.anzahl);
+  for (const [k, n] of kopien) {
+    const max = maxKopien(k, deck.format);
+    if (legalitaet(k, deck.format) === 'nein') fehler.push(tr`${k.name} ist in ${f.name} nicht legal`);
+    else if (n > max) fehler.push(tr`${k.name}: ${n} Exemplare, erlaubt ${max}`);
+    if (f.maxMw && k.mw > f.maxMw) fehler.push(tr`${k.name}: Manabetrag über ${f.maxMw}`);
+  }
+  return fehler;
+}
+
+/** Fasst gleiche Einträge zusammen. Verschiedene Drucke einer Karte bleiben getrennt. */
+function verdichte(karten) {
+  const m = new Map();
+  for (const { karte, anzahl, zone, druck, foil } of karten) {
+    const s = [zone, karte, druck, foil].join('|');
+    if (m.has(s)) m.get(s).anzahl += anzahl;
+    else m.set(s, { karte, anzahl, zone, ...(druck && { druck }), ...(foil && { foil }) });
+  }
+  return [...m.values()];
+}
+
+/** Karten einer Zone als [[karte, n]], verschiedene Drucke zusammengezählt. */
+function zonenliste(deck, zone, bank) {
+  const m = new Map();
+  for (const e of deck.karten) {
+    const k = e.zone === zone && bank.karte(e.karte);
+    if (k) m.set(k, (m.get(k) ?? 0) + e.anzahl);
+  }
+  return [...m];
+}
+
+class Decks {
+  constructor(ordner, bank) {
+    this.datei = path.join(ordner, 'decks.json');
+    this.sicherungen = path.join(ordner, 'Sicherungen');
+    this.bank = bank;
+    this.liste = liesJson(this.datei, []);
+  }
+
+  hole(id) {
+    const d = this.liste.find((x) => x.id === id);
+    if (!d) throw new Error(tr('Dieses Deck gibt es nicht mehr.'));
+    return d;
+  }
+
+  /** besitz weglassen = unverändert, null = Deck zählt nicht (mehr) zur Sammlung */
+  speichern({ id = null, name, format: formatId, karten, notiz = '', besitz }) {
+    format(formatId);
+    const sauber = verdichte(karten.filter((e) => ZONEN.includes(e.zone) && Number.isInteger(e.anzahl) && e.anzahl > 0 && e.anzahl < 1000 && this.bank.karte(e.karte)).map((e) => this.mitAusgabe(e)));
+    const jetzt = new Date().toISOString();
+    const felder = { name: String(name ?? '').trim().slice(0, 120) || tr('Neues Deck'), format: formatId, notiz: String(notiz).slice(0, 5000), karten: sauber, geaendert: jetzt };
+    if (besitz !== undefined) felder.besitz = this.alsBesitz(besitz ?? []);
+    let deck;
+    if (id) deck = Object.assign(this.hole(id), felder);
+    else this.liste.push((deck = { id: crypto.randomUUID(), erstellt: jetzt, ...felder }));
+    this.sichern();
+    return deck;
+  }
+
+  /** Übernimmt Druck und Foil nur, wenn sie zur Karte passen. */
+  mitAusgabe({ druck, foil, ...e }) {
+    return { ...e, ...(this.bank.drucke.get(druck)?.karte === e.karte && { druck }), ...(FOIL.includes(foil) && { foil }) };
+  }
+
+  alsBesitz(karten) {
+    const m = new Map();
+    for (const roh of karten) {
+      const k = this.bank.karte(roh.karte);
+      if (!k || roh.zone === 'vielleicht' || !Number.isInteger(roh.anzahl) || roh.anzahl < 1 || roh.anzahl > 999) continue;
+      const { druck = k.druck, foil = 'normal' } = this.mitAusgabe(roh);
+      const s = `${druck}|${foil}`;
+      if (m.has(s)) m.get(s).anzahl += roh.anzahl;
+      else m.set(s, { karte: k.id, druck, foil, anzahl: roh.anzahl });
+    }
+    return m.size ? [...m.values()] : null;
+  }
+
+  /** Schaltet um, ob der aktuelle Inhalt des Decks zusätzlich zur Sammlungsliste als Besitz zählt. */
+  setzeBesitz(id, an) {
+    const deck = this.hole(id);
+    deck.besitz = an ? this.alsBesitz(deck.karten) : null;
+    this.sichern();
+    return deck;
+  }
+
+  /**
+   * Wählt für Exemplare einer Karte im Deck eine andere Ausgabe. Gehören sie über das Deck zum Besitz, wechseln sie dort mit.
+   * alt: { karte, druck, foil } wie angezeigt; neu: { druck, foil, anzahl? }; zone = null: in jeder Zone
+   */
+  setzeAusgabe(id, alt, neu, zone = null) {
+    const deck = this.hole(id);
+    const ziel = { druck: neu.druck, foil: neu.foil };
+    if (this.bank.drucke.get(ziel.druck)?.karte !== alt.karte || !FOIL.includes(ziel.foil)) throw new Error(tr('Diese Ausgabe passt nicht zur Karte.'));
+    const wechsle = (liste, passt, n) => {
+      let offen = n;
+      const neueListe = liste.flatMap((e) => {
+        const m = passt(e) ? Math.min(offen, e.anzahl) : 0;
+        if (!m) return [e];
+        offen -= m;
+        return m === e.anzahl ? [{ ...e, ...ziel }] : [{ ...e, anzahl: e.anzahl - m }, { ...e, ...ziel, anzahl: m }];
+      });
+      return [neueListe, n - offen];
+    };
+    const gleich = (e) => e.karte === alt.karte && (e.druck ?? alt.druck) === alt.druck && (e.foil ?? (e.druck ? 'normal' : alt.foil)) === alt.foil;
+    const wunsch = Number.isInteger(neu.anzahl) && neu.anzahl > 0 ? neu.anzahl : 9999;
+    const [karten, geaendert] = wechsle(deck.karten, (e) => gleich(e) && (!zone || e.zone === zone), wunsch);
+    deck.karten = verdichte(karten);
+    if (deck.besitz) deck.besitz = this.alsBesitz(wechsle(deck.besitz, gleich, zone ? geaendert : wunsch)[0]);
+    deck.geaendert = new Date().toISOString();
+    this.sichern();
+    return deck;
+  }
+
+  /** Alle Karten, die über Decks zur Sammlung gehören. */
+  eigeneKarten() {
+    return this.liste.flatMap((d) => (d.besitz ?? []).map((e) => ({ ...e, uid: `deck:${d.id}:${e.druck}:${e.foil}`, deck: { id: d.id, name: d.name }, seit: d.erstellt })));
+  }
+
+  loesche(id) {
+    const { id: treffer } = this.hole(id);
+    this.liste = this.liste.filter((d) => d.id !== treffer);
+    this.sichern();
+  }
+
+  sichern() {
+    sichere(this.datei, this.sicherungen);
+    schreibeJson(this.datei, this.liste);
+  }
+
+  /** In welchen anderen Decks steckt eine Karte? Map Karten-ID → [Deckname] */
+  orte(ausser = null) {
+    const m = new Map();
+    for (const d of this.liste) {
+      if (d.id === ausser) continue;
+      for (const karte of new Set(d.karten.filter((e) => e.zone !== 'vielleicht').map((e) => e.karte))) m.set(karte, [...(m.get(karte) ?? []), d.name]);
+    }
+    return m;
+  }
+
+  /** Wie viele Exemplare jeder Karte stecken schon in anderen Decks? */
+  belegt(ausser = null) {
+    const m = new Map();
+    for (const d of this.liste) {
+      if (d.id === ausser) continue;
+      for (const e of d.karten) if (e.zone !== 'vielleicht') m.set(e.karte, (m.get(e.karte) ?? 0) + e.anzahl);
+    }
+    return m;
+  }
+}
+
+module.exports = { Decks, pruefe, maxKopien, verdichte, zonenliste, ZONEN };

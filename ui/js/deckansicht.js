@@ -1,0 +1,247 @@
+// Die Arbeitsfläche für ein Deck. Wird für gespeicherte Decks und für frische Entwürfe aus dem Deckbauer benutzt.
+
+import { tr, GEBIET } from './sprache.js';
+import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl } from './basis.js';
+import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
+import { zeigeDetail } from './detail.js';
+import { oeffneAusgabewechsel } from './druckwahl.js';
+
+const summe = (l) => l.reduce((s, k) => s + k.anzahl, 0);
+let darstellung = 'liste';
+
+/**
+ * deck: Ansicht aus dem Dienst; beiAenderung(deck): wird nach jeder Änderung aufgerufen und liefert die neu berechnete Ansicht.
+ * vorschlaege: { kaufen, ausSammlung } aus dem Deckbauer oder null (dann auf Knopfdruck berechenbar)
+ */
+export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = null }) {
+  const gruende = new Map((zusatz?.karten ?? []).filter((k) => k.grund).map((k) => [k.karte, k.grund]));
+  const huelle = h('div', { class: 'deckflaeche' });
+  const links = h('section', { class: 'deckliste', 'aria-label': tr('Deckliste') });
+  const rechts = h('section', { class: 'deckseite', 'aria-label': tr('Auswertung') });
+  let reiter = vorschlaege ? 'vorschlaege' : 'analyse';
+  let kombos = zusatz?.kombos ?? null;
+  let komboBracket = null; // Einstufung samt Combos; die Analyse allein kennt sie nicht.
+  let komboFehler = null;
+  let simulation = deck.analyse;
+
+  const uebernimm = async (karten) => {
+    verbergeVorschau();
+    const neu = await versuche(() => beiAenderung({ ...deck, karten: deckEintraege(karten) }));
+    if (!neu) return false;
+    deck = neu;
+    simulation = neu.analyse;
+    zeichne();
+    ladeKombosBald();
+    return true;
+  };
+  const aendere = (k, d) => uebernimm(deck.karten.map((x) => (x === k ? { ...x, anzahl: x.anzahl + d } : x)).filter((x) => x.anzahl > 0));
+  const fuegeEin = (karte) => {
+    const da = deck.karten.find((k) => k.karte === karte && k.zone === 'haupt');
+    return da ? aendere(da, 1) : uebernimm([...deck.karten, { karte, zone: 'haupt', anzahl: 1 }]);
+  };
+  const verschiebe = (k, zone) => uebernimm(deck.karten.map((x) => (x === k ? { ...x, zone } : x))); // Gleiche Einträge fasst der Dienst zusammen.
+
+  const wechsleAusgabe = (k) => oeffneAusgabewechsel({
+    karte: k.karte, name: k.name, start: k, felder: 'ausgabe',
+    beiWahl: async (neu) => {
+      if (!deck.id) {
+        const n = Math.min(k.anzahl, Math.max(1, neu.anzahl));
+        return uebernimm(deck.karten.flatMap((x) => (x !== k ? [x] : [{ ...x, anzahl: x.anzahl - n }, { ...x, anzahl: n, druck: neu.druck, foil: neu.foil, gewaehlt: true }])).filter((x) => x.anzahl > 0));
+      }
+      const r = await versuche(() => mtg.dienst('deckAusgabe', deck.id, { karte: k.karte, druck: k.druck, foil: k.foil, zone: k.zone }, neu));
+      if (!r) return false;
+      deck = r;
+      zeichne();
+      if (deck.eigen) await zustand.ladeSammlung();
+      return true;
+    },
+  });
+
+  // ---------- linke Seite: Karten ----------
+
+  const zeile = (k) => {
+    const el = h('div', { class: `deckzeile ${k.fehlt ? 'fehlt' : ''}` },
+      h('span', { class: 'zaehler' }, h('button', { 'aria-label': tr`${k.name}: eine weniger`, onclick: () => aendere(k, -1) }, '−'), h('span', {}, k.anzahl), h('button', { 'aria-label': tr`${k.name}: eine mehr`, onclick: () => aendere(k, 1) }, '+')),
+      mitVorschau(h('button', { class: 'kartenname', onclick: () => zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }) }, h('span', {}, k.name), gruende.has(k.karte) && h('small', {}, gruende.get(k.karte))), k.druck),
+      k.fehlt > 0 ? h('span', { class: 'marke warn', title: tr`Davon besitzt du ${k.besitz}` }, tr`fehlt ${k.fehlt}× · ${euro(k.preis)}`) : k.woanders > 0 && k.besitz - k.woanders < k.anzahl ? h('span', { class: 'marke', title: tr`Steckt in: ${k.orte.join(', ')}` }, k.orte.length === 1 ? tr`in „${k.orte[0]}“` : tr`in ${k.orte.length} Decks`) : null,
+      h('button', { class: `ausgabe ${k.foil !== 'normal' ? 'foiltext' : ''}`, title: tr`${k.setName}, Nr. ${k.nr}\nEdition, Artwork oder Foil ändern`, onclick: () => wechsleAusgabe(k) }, `${k.set.toUpperCase()}${k.foil === 'normal' ? '' : k.foil === 'foil' ? ' Foil' : ' Etched'}`),
+      mana(k.kosten),
+      h('select', { class: 'zone', 'aria-label': tr`${k.name} verschieben`, onchange: (e) => verschiebe(k, e.target.value) }, zonen().map(([z, t]) => h('option', { value: z, selected: z === k.zone }, t))));
+    return el;
+  };
+  const kachel = (k) => mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }); } },
+    h('span', { class: 'bild' }, kartenbild(k.druck, k.name), k.anzahl > 1 && h('span', { class: 'anzahl' }, `×${k.anzahl}`),
+      k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck);
+  const zonen = () => {
+    const f = zustand.format(deck.format);
+    return [f.kommandeur && ['kommandeur', 'Commander'], ['haupt', tr('Maindeck')], f.side !== 0 && ['side', 'Sideboard'], ['vielleicht', 'Maybeboard']].filter(Boolean);
+  };
+  const block = (titel, karten) => karten.length > 0 && h('div', { class: 'block' }, h('h3', {}, titel, h('span', {}, summe(karten))),
+    h('div', { class: darstellung === 'bilder' ? 'gitter klein' : '' }, karten.sort((a, b) => a.mw - b.mw || a.name.localeCompare(b.name)).map(darstellung === 'bilder' ? kachel : zeile)));
+
+  function sucheFeld() {
+    const liste = h('div', { class: 'vorschlagsliste', hidden: true });
+    const suche = nurLetzte();
+    let nurSammlung = true;
+    const los = (text) => {
+      if (text.trim().length < 2) return (liste.hidden = true);
+      suche(() => mtg.dienst('suche', text, { format: deck.format, nurSammlung }), (treffer) => {
+        setze(liste, ...(treffer.length ? treffer.map((k) => mitVorschau(h('button', { class: 'zeile', onclick: async () => {
+          if (await fuegeEin(k.karte)) melde(tr`${k.name} hinzugefügt.`, 'gut');
+        } }, h('span', {}, h('strong', {}, k.name), h('small', {}, k.typ)), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
+        liste.hidden = false;
+      });
+    };
+    const feld = h('input', { type: 'search', placeholder: tr('Karte zum Deck hinzufügen'), 'aria-label': tr('Karte zum Deck hinzufügen'), oninput: verzoegert(() => los(feld.value)) });
+    return h('div', { class: 'decksuche' }, feld, h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { nurSammlung = e.target.checked; los(feld.value); } }), tr('nur aus meiner Sammlung')), liste);
+  }
+
+  const inhaltLinks = h('div');
+  function zeichneLinks() {
+    const zone = (z) => deck.karten.filter((k) => k.zone === z);
+    const haupt = zone('haupt');
+    const nachGruppe = Map.groupBy(haupt, gruppe);
+    const fehlend = deck.karten.filter((k) => k.fehlt && k.zone !== 'vielleicht');
+    const kosten = fehlend.reduce((s, k) => s + (k.preis ?? 0) * k.fehlt, 0);
+    setze(inhaltLinks,
+      h('div', { class: `pruefung ${deck.fehler.length ? 'warn' : 'gut'}` }, deck.fehler.length
+        ? [h('strong', {}, tr('Noch nicht spielbereit')), h('ul', {}, deck.fehler.slice(0, 8).map((f) => h('li', {}, f)), deck.fehler.length > 8 && h('li', {}, tr`und ${deck.fehler.length - 8} weitere`))]
+        : h('strong', {}, `Legal in ${zustand.format(deck.format).name}`),
+      fehlend.length > 0 && h('p', {}, tr`${mehrzahl(fehlend.reduce((s, k) => s + k.fehlt, 0), tr('Karte fehlt'), tr('Karten fehlen'))} in deiner Sammlung, zusammen ca. ${euro(kosten)}. `, h('button', { class: 'link', onclick: () => versuche(async () => {
+        await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.name}`).join('\n'));
+        melde(tr('Einkaufsliste kopiert. Du kannst sie bei Cardmarket als Wunschliste einfügen.'), 'gut');
+      }) }, tr('Einkaufsliste kopieren')))),
+      h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Darstellung') }, [['liste', tr('Liste')], ['bilder', tr('Bilder')]].map(([w, t]) => h('button', { 'aria-pressed': String(darstellung === w), onclick: () => { darstellung = w; zeichneLinks(); } }, t))),
+      block('Commander', zone('kommandeur')),
+      ...GRUPPEN.map(([, t]) => t).concat(tr('Weitere')).map((t) => block(t, nachGruppe.get(t) ?? [])).filter(Boolean),
+      block('Sideboard', zone('side')) || '', block('Maybeboard', zone('vielleicht')) || '',
+    );
+  }
+
+  // ---------- rechte Seite: Auswertung ----------
+
+  const balken = (titel, wert, max, text, soll = null) => h('div', { class: 'balken' }, h('span', { class: 'bt' }, titel),
+    h('span', { class: 'bahn' }, h('span', { class: 'fuell', stil: { width: `${max ? Math.min(100, (100 * wert) / max) : 0}%` } }), soll !== null && h('span', { class: 'soll', stil: { left: `${Math.min(100, (100 * soll) / max)}%` } })), h('span', { class: 'bw' }, text));
+
+  function analyse() {
+    const a = simulation;
+    if (!a) return h('p', { class: 'leise' }, tr('Füge Karten hinzu, dann erscheint hier die Auswertung.'));
+    const s = a.simulation;
+    const bracket = komboBracket ?? a.bracket;
+    const kurveMax = Math.max(...a.kurve, 1);
+    const rollen = Object.entries(a.rollen).filter(([r, n]) => n > 0 && r !== 'land');
+    const quellenMax = Math.max(...Object.values(a.quellen), ...Object.values(a.quellenSoll), 1);
+    return h('div', {},
+      h('div', { class: 'kennzahlen' }, [[a.laender, tr('Länder')], [a.schnittMw.toLocaleString(GEBIET, { maximumFractionDigits: 2 }), tr('Ø Manabetrag')], bracket && [bracket.stufe, tr('Bracket (mindestens)')]].filter(Boolean).map(([w, t]) => h('div', {}, h('strong', {}, w), h('span', {}, t)))),
+      bracket?.gruende.length > 0 && h('p', { class: 'leise' }, tr`Bracket-Einstufung wegen: ${bracket.gruende.join(', ')}`),
+      h('h3', {}, tr('Manakurve')),
+      h('div', { class: 'kurve', role: 'img', 'aria-label': tr`Manakurve: ${a.kurve.map((n, i) => tr`${n} Karten mit Manabetrag ${i === 0 ? tr('0 bis 1') : i === 6 ? tr('7 oder mehr') : i + 1}`).join(', ')}` }, a.kurve.map((n, i) => h('div', {}, h('span', {}, n), h('i', { stil: { height: `${(90 * n) / kurveMax}px` } }), h('b', {}, i === 0 ? '0–1' : i === 6 ? '7+' : i + 1)))),
+      a.ident && [h('h3', {}, tr('Manaquellen je Farbe')), [...a.ident].map((f) => balken(symbol(f), a.quellen[f], quellenMax, tr`${zahl(a.quellen[f])} (empfohlen ${a.quellenSoll[f]})`, a.quellenSoll[f])),
+        h('p', { class: 'leise' }, tr('Der Strich zeigt, wie viele Manaquellen dieser Farbe das Deck haben sollte. Manarocks und Manadorks zählen als halbe Quelle.'))],
+      h('h3', {}, tr('Rollen im Deck')), rollen.map(([r, n]) => balken(zustand.status.rollen[r], n, Math.max(...rollen.map(([, x]) => x)), n)),
+      s && [h('h3', {}, tr('Goldfish-Test')), h('p', { class: 'leise' }, tr`${zahl(s.spiele)} simulierte Partien ohne Gegner, jeweils 7 Züge`),
+        h('dl', { class: 'werteliste' }, [
+          [tr('Starthand mit 2 bis 5 Ländern'), prozent(s.haltbar)], [tr('Mindestens 4 Manaquellen in Zug 4'), prozent(s.vierQuellen)], [tr('Handkarten mit fehlender Manafarbe in Zug 4'), prozent(s.farbprobleme)],
+          [tr('Zu wenig Länder (höchstens 2 in Zug 4)'), prozent(s.duerre)], s.kommandeurZug && [tr('Commander im Schnitt in Zug'), s.kommandeurZug.toLocaleString(GEBIET, { maximumFractionDigits: 1 })],
+        ].filter(Boolean).map(([t, w]) => h('div', {}, h('dt', {}, t), h('dd', {}, w))))],
+      deck.analyse?.gameChanger.length > 0 && [h('h3', {}, 'Game Changer'), h('p', {}, deck.analyse.gameChanger.join(', '))]);
+  }
+
+  const tausche = async (v) => {
+    const karten = deck.karten.map((k) => ({ ...k }));
+    let offenZahl = v.anzahl;
+    if (!v.side && v.ersetzt) {
+      // Erst die genannte Karte weichen lassen; reicht das nicht, entscheidet der Nutzer über den Rest.
+      const raus = karten.find((k) => k.karte === v.ersetzt.karte && k.zone === 'haupt');
+      const n = Math.min(offenZahl, raus?.anzahl ?? 0);
+      if (raus) raus.anzahl -= n;
+      offenZahl -= n;
+    }
+    const zone = v.side ? 'side' : 'haupt';
+    const da = karten.find((k) => k.karte === v.karte && k.zone === zone);
+    if (da) da.anzahl += v.anzahl;
+    else karten.push({ karte: v.karte, anzahl: v.anzahl, zone });
+    gruende.set(v.karte, v.grund);
+    v.eingebaut = true;
+    if (await uebernimm(karten.filter((k) => k.anzahl > 0))) melde(offenZahl && !v.side ? tr`${v.name} ist drin. Entferne noch ${mehrzahl(offenZahl, tr('Karte'), tr('Karten'))}.` : tr`${v.name} ist im Deck.`, 'gut');
+    else v.eingebaut = false;
+  };
+  const vorschlagZeile = (v) => h('li', { class: v.eingebaut ? 'drin' : '' },
+    mitVorschau(h('button', { class: 'minibild', 'aria-label': tr`${v.name} ansehen`, onclick: () => zeigeDetail(v.karte) }, kartenbild(v.druck, v.name, { groesse: 'thumb' })), v.druck),
+    h('div', {}, h('strong', {}, v.anzahl > 1 ? `${v.anzahl}× ${v.name}` : v.name), v.kombo && h('p', { class: 'kombo' }, v.kombo), v.grund && h('small', {}, v.grund), v.ersetzt && h('small', {}, tr`statt ${v.ersetzt.name}`)),
+    h('div', { class: 'aktion' }, h('span', {}, v.ausSammlung ? tr('vorhanden') : euro(v.preis === null ? null : v.preis * v.anzahl)), v.eingebaut ? h('span', { class: 'marke gut' }, tr('im Deck')) : h('button', { onclick: () => tausche(v) }, v.ersetzt ? tr('Tauschen') : tr('Einbauen'))));
+
+  function vorschlagsliste() {
+    const berechne = h('button', { class: vorschlaege ? '' : 'haupt', onclick: async () => {
+      setze(rechtsInhalt, warteAnzeige(tr('Vorschläge werden berechnet …')));
+      const r = await versuche(() => mtg.dienst('deckVorschlaege', { id: deck.id, format: deck.format, karten: deckEintraege(deck.karten) }));
+      if (r) vorschlaege = { kaufen: r.kaufen, ausSammlung: r.ausSammlung.map((v) => ({ ...v, ausSammlung: true })), hinweise: r.hinweise };
+      zeichneRechts();
+    } }, vorschlaege ? tr('Für den aktuellen Stand neu berechnen') : tr('Vorschläge berechnen'));
+    if (!vorschlaege) return h('div', {}, h('p', {}, tr('Vergleicht dein Deck mit echten Decks und zeigt, welche Karten es besser machen: zuerst aus deiner Sammlung, dann zum Kaufen.')), berechne);
+    const teil = (titel, liste) => liste.length > 0 && [h('h3', {}, titel), h('ul', { class: 'vorschlaege' }, liste.map(vorschlagZeile))];
+    const { kaufen, ausSammlung = [], hinweise = [] } = vorschlaege;
+    const leer = !kaufen.length && !ausSammlung.length;
+    return h('div', {}, hinweise.map((t) => h('p', { class: 'leise' }, t)), leer && h('p', {}, tr('Keine Verbesserung gefunden. Mit dieser Strategie ist das Deck bereits ausgereizt.')),
+      teil(tr('Aus deiner Sammlung'), ausSammlung), teil(tr('Nicht in deiner Sammlung'), kaufen.filter((v) => !v.land && !v.side)), teil(tr('Länder zum Kaufen'), kaufen.filter((v) => v.land)), teil(tr('Sideboard zum Kaufen'), kaufen.filter((v) => v.side)), berechne);
+  }
+
+  /** Karte einer Combo als Bild, in der Ausgabe, die im Deck steckt. */
+  const komboKarte = (k) => {
+    const imDeck = deck.karten.find((x) => x.karte === k.karte && x.zone !== 'vielleicht');
+    const { druck } = imDeck ?? k;
+    return mitVorschau(h('button', { class: `karte ${imDeck ? '' : 'fremd'}`, 'aria-label': tr`${k.name} ansehen`, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck }); } },
+      h('span', { class: 'bild' }, kartenbild(druck, k.name)), h('small', {}, k.name), !imDeck && h('small', { class: 'warn' }, tr('nicht mehr im Deck'))), druck);
+  };
+  /** Sucht die Combos des aktuellen Stands. Läuft im Hintergrund, damit das Deck sofort da ist. */
+  const neuesteKombos = nurLetzte();
+  const ladeKombos = () => {
+    komboFehler = null;
+    return neuesteKombos(async () => {
+      try {
+        return await mtg.dienst('deckKombos', { format: deck.format, karten: deckEintraege(deck.karten) });
+      } catch (f) {
+        return { fehler: f.message };
+      }
+    }, (r) => {
+      komboFehler = r.fehler ?? null;
+      if (!r.fehler) {
+        kombos = r.kombos;
+        komboBracket = r.bracket;
+      }
+      zeichneRechtsRuhig();
+    });
+  };
+  const ladeKombosBald = verzoegert(ladeKombos, 1200);
+
+  const komboListe = () => (komboFehler
+    ? h('div', {}, h('p', {}, tr('Die Combos ließen sich nicht abrufen.')), h('p', { class: 'leise' }, komboFehler), h('button', { onclick: () => { ladeKombos(); zeichneRechts(); } }, tr('Noch einmal versuchen')))
+    : kombos === null ? h('p', { class: 'leise' }, tr('Combos werden gesucht …'))
+    : kombos.length
+    ? h('ul', { class: 'kombos' }, kombos.map((k) => h('li', {},
+      h('div', { class: 'kombokarten' }, k.karten.map(komboKarte)), k.weitere.length > 0 && h('small', {}, tr`dazu: ${k.weitere.join(', ')}`),
+      h('p', {}, k.ergebnis.join(', ')), h('details', {}, h('summary', {}, tr('Ablauf (englisch)')), k.text.split('\n').map((t) => h('p', {}, t))))))
+    : h('p', { class: 'leise' }, tr('In diesem Deck steckt keine bekannte Combo.')));
+
+  const rechtsInhalt = h('div', { class: 'reiterinhalt' });
+  function zeichneRechts() {
+    const reiterListe = [['vorschlaege', tr('Vorschläge')], ['analyse', tr('Analyse')], ['kombos', kombos ? `Combos (${kombos.length})` : 'Combos']];
+    setze(rechts, h('div', { class: 'reiter', role: 'tablist' }, reiterListe.map(([r, t]) => h('button', { role: 'tab', 'aria-selected': String(r === reiter), onclick: () => { reiter = r; zeichneRechts(); } }, t))), rechtsInhalt);
+    setze(rechtsInhalt, { vorschlaege: vorschlagsliste, analyse, kombos: komboListe }[reiter]());
+  }
+  function zeichneRechtsRuhig() {
+    const oben = rechts.scrollTop;
+    zeichneRechts();
+    rechts.scrollTop = oben;
+  }
+  function zeichne() {
+    zeichneLinks();
+    zeichneRechtsRuhig();
+  }
+
+  links.append(sucheFeld(), inhaltLinks);
+  huelle.append(links, rechts);
+  zeichne();
+  if (kombos === null && deck.karten.length) ladeKombos();
+  return { el: huelle, deck: () => deck };
+}

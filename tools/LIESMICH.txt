@@ -1,0 +1,70 @@
+﻿BREWBINDER – Testversion (English below)
+
+Sammlung und Decks für Magic: The Gathering verwalten und aus den eigenen
+Karten Decks bauen lassen.
+
+SO GEHT ES LOS
+1. Die ZIP-Datei vollständig entpacken, zum Beispiel nach "Dokumente".
+   Nicht direkt in der ZIP starten und nicht nach "C:\Programme" entpacken.
+2. "Brewbinder.exe" starten.
+3. Windows zeigt eventuell "Der Computer wurde durch Windows geschützt",
+   weil die Testversion nicht signiert ist. Wenn du der Person vertraust, von
+   der du die Datei hast: "Weitere Informationen", dann "Trotzdem ausführen".
+4. Beim ersten Start lädt die App die Kartendaten (rund 65 MB).
+5. Unter "Sammlung" > "Importieren" eine CSV-Datei aus ManaBox wählen oder
+   Karten einzeln hinzufügen. Decks gehen als TXT-Datei unter "Decks".
+
+DEINE DATEN
+Alles liegt im Ordner "Daten" neben der Brewbinder.exe und bleibt auf deinem PC.
+Für Combos schickt die App Kartennamen an Commander Spellbook, sonst ruft sie
+nur Kartendaten, Bilder, Preise und Decklisten ab.
+Updates lädt die App selbst von GitHub und spielt sie beim Neustart ein. Der
+Ordner "Daten" bleibt dabei erhalten.
+
+FEHLER GEFUNDEN?
+Unten links auf "Über / Fehler melden" klicken, den Fehlerbericht kopieren und
+mit einer kurzen Beschreibung hier eintragen:
+https://github.com/maschutv/brewbinder/issues
+
+ENTFERNEN
+Einfach den ganzen Ordner löschen. Es wird nichts installiert.
+
+----------------------------------------------------------------------
+
+BREWBINDER – test version
+
+Manage your Magic: The Gathering collection and decks, and have decks built
+from the cards you own.
+
+GETTING STARTED
+1. Extract the whole ZIP file, for example to "Documents".
+   Don't run it inside the ZIP and don't extract it to "C:\Program Files".
+2. Start "Brewbinder.exe".
+3. Windows may show "Windows protected your PC" because the test version is
+   not signed. If you trust the person who gave you the file: "More info",
+   then "Run anyway".
+4. On first start the app downloads the card data (about 65 MB).
+5. Use "Collection" > "Import" to load a CSV file from ManaBox, or add cards
+   one by one. Decks are imported as TXT files under "Decks".
+   The language can be changed at the bottom left.
+
+YOUR DATA
+Everything is stored in the "Daten" folder next to Brewbinder.exe and stays on
+your PC. For combos the app sends card names to Commander Spellbook; otherwise
+it only downloads card data, images, prices and deck lists.
+The app downloads updates from GitHub by itself and installs them on restart.
+The "Daten" folder is kept.
+
+FOUND A BUG?
+Click "About / Report a bug" at the bottom left, copy the bug report and post
+it with a short description here:
+https://github.com/maschutv/brewbinder/issues
+
+REMOVING
+Just delete the whole folder. Nothing gets installed.
+
+----------------------------------------------------------------------
+
+Brewbinder is unofficial Fan Content permitted under the Fan Content Policy.
+Not approved/endorsed by Wizards. Portions of the materials used are property
+of Wizards of the Coast. ©Wizards of the Coast LLC.

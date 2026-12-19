@@ -1,0 +1,7 @@
+node_modules/
+dist/
+App/
+Weitergabe/
+daten-entwicklung/
+*.csv
+*.log

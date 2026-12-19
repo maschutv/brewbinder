@@ -1,0 +1,226 @@
+// Ansicht „Sammlung“: alle eigenen Karten mit Bildern, Suche, Filtern und Sortierung.
+
+import { tr } from './sprache.js';
+import { mtg, h, setze, zahl, euro, kartenbild, symbol, auswahl, dialog, melde, versuche, verzoegert, mehrzahl } from './basis.js';
+import { zustand, SELTENHEIT, FOIL, GRUPPEN, gruppe, nameAus } from './zustand.js';
+import { zeigeDetail } from './detail.js';
+import { oeffneHinzufuegen } from './hinzufuegen.js';
+
+const SEITE = 120; // So viele Kacheln kommen je Schritt dazu, während man nach unten scrollt.
+const SCHUB = 300; // So viele Kacheln kommen je Bild dazu, wenn nach Kartentyp gruppiert ist.
+const KEIN_FILTER = { text: '', genau: false, typ: '', seltenheit: '', set: '', format: '', foil: '', ort: '', kommandeur: false };
+const filter = { ...KEIN_FILTER, farben: new Set(), ordnung: 'neu' };
+const istGefiltert = () => filter.farben.size > 0 || Object.entries(KEIN_FILTER).some(([k, w]) => filter[k] !== w);
+let nachTyp = false;
+
+const ORDNUNG = {
+  neu: [tr('Zuletzt hinzugefügt'), (a, b) => b.seit.localeCompare(a.seit)],
+  name: ['Name', (a, b) => a.name.localeCompare(b.name)],
+  preis: [tr('Preis, höchster zuerst'), (a, b) => (b.preis ?? -1) - (a.preis ?? -1)],
+  mw: [tr('Manabetrag'), (a, b) => a.mw - b.mw || a.name.localeCompare(b.name)],
+  beliebt: [tr('EDHREC-Rang'), (a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)],
+  anzahl: [tr('Anzahl'), (a, b) => b.anzahl - a.anzahl],
+  set: ['Set', (a, b) => a.setName.localeCompare(b.setName) || a.nr.localeCompare(b.nr, 'de', { numeric: true })],
+};
+const TYPEN = [['', tr('Alle Kartentypen')], ...GRUPPEN];
+
+const schlicht = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function gefiltert() {
+  const woerter = schlicht(filter.text).split(/\s+/).filter(Boolean);
+  const bit = filter.format ? zustand.format(filter.format).bit : 0;
+  return zustand.sammlung.filter((k) => {
+    if (woerter.length) {
+      k.such ??= schlicht(`${k.name} ${k.typ} ${k.text} ${k.setName} ${k.deck?.name ?? ''}`);
+      if (!woerter.every((w) => k.such.includes(w))) return false;
+    }
+    if (filter.farben.size) {
+      const farben = k.typ.includes('Land') ? k.ident : k.farben;
+      const passt = filter.farben.has('C') ? !farben : [...filter.farben].every((f) => farben.includes(f));
+      if (!passt || (filter.genau && farben.length > filter.farben.size)) return false;
+    }
+    return (!filter.typ || k.typ.includes(filter.typ)) && (!filter.seltenheit || k.seltenheit === filter.seltenheit) && (!filter.set || k.set === filter.set)
+      && (!bit || (k.legal | k.beschr) & bit) && (!filter.kommandeur || k.kommandeur)
+      && (!filter.foil || (filter.foil === 'glanz') === (k.foil !== 'normal')) && (!filter.ort || (filter.ort === 'decks') === Boolean(k.deck));
+  }).sort(ORDNUNG[filter.ordnung][1]);
+}
+
+function kachel(k) {
+  return h('button', { class: `karte ${k.foil !== 'normal' ? 'foil' : ''}`, onclick: () => k.karte && zeigeDetail(k.karte, { uid: k.uid }), title: `${k.name}\n${k.setName}, ${nameAus(FOIL, k.foil)}` },
+    h('span', { class: 'bild' }, kartenbild(k.druck, k.name), k.anzahl > 1 && h('span', { class: 'anzahl' }, `×${k.anzahl}`), k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched')),
+    h('span', { class: 'unter' }, h('span', { class: 'name' }, k.name), h('span', { class: 'preis' }, k.preis === null ? '–' : euro(k.preis))),
+    k.deck && h('small', { class: 'deckmarke' }, tr`im Deck ${k.deck.name}`));
+}
+
+export function zeigeSammlung(ziel) {
+  const kopfzeile = h('p', { class: 'zusammen' });
+  const flaeche = h('div');
+  const sprung = h('nav', { class: 'sprung', 'aria-label': tr('Kartentypen'), hidden: true });
+  const ende = h('div', { class: 'ende' });
+  const treffer = h('span', { class: 'treffer', role: 'status' });
+  const zuruecksetzen = h('button', { onclick: () => {
+    Object.assign(filter, KEIN_FILTER, { farben: new Set() });
+    zeigeSammlung(ziel);
+  } }, tr('Filter zurücksetzen'));
+  let liste = [];
+  let gezeigt = 0;
+  let gitterFuer = null; // liefert das Gitter, in das eine Karte gehört
+
+  const mehr = (anzahl = SEITE) => {
+    for (const [gitter, karten] of Map.groupBy(liste.slice(gezeigt, gezeigt + anzahl), gitterFuer)) gitter.append(...karten.map(kachel));
+    gezeigt = Math.min(liste.length, gezeigt + anzahl);
+  };
+  const beobachter = new IntersectionObserver((e) => e[0].isIntersecting && !nachTyp && gezeigt < liste.length && mehr(), { root: ziel, rootMargin: '900px' });
+  beobachter.observe(ende);
+
+  /** Ein Abschnitt je Kartentyp wie in der Deckliste, dazu eine Leiste zum Springen. Innerhalb gilt die gewählte Sortierung. */
+  const zeichneGruppen = () => {
+    const jeTyp = Map.groupBy(liste, gruppe);
+    const abschnitte = [...GRUPPEN.map(([, t]) => t), tr('Weitere')].filter((t) => jeTyp.has(t)).map((titel) => {
+      const gitter = h('div', { class: 'gitter' });
+      const stueck = zahl(jeTyp.get(titel).reduce((s, k) => s + k.anzahl, 0));
+      const el = h('section', { class: 'typgruppe' }, h('h2', {}, titel, h('span', {}, stueck)), gitter);
+      return { titel, gitter, stueck, el };
+    });
+    const gitter = new Map(abschnitte.map((a) => [a.titel, a.gitter]));
+    gitterFuer = (k) => gitter.get(gruppe(k));
+    liste = abschnitte.flatMap((a) => jeTyp.get(a.titel));
+    setze(flaeche, abschnitte.map((a) => a.el));
+    setze(sprung, abschnitte.map((a) => h('button', { onclick: () => {
+      mehr(liste.length); // Erst wenn alles darüber steht, stimmt die Position.
+      a.el.scrollIntoView({ block: 'start' });
+    } }, a.titel, h('span', {}, a.stueck))));
+    sprung.hidden = false;
+    // Den Rest in Schüben, damit die Ansicht auch bei großen Sammlungen sofort da ist.
+    const stand = liste;
+    const weiter = () => {
+      if (stand !== liste || !flaeche.isConnected || gezeigt >= liste.length) return;
+      mehr(SCHUB);
+      requestAnimationFrame(weiter);
+    };
+    mehr();
+    requestAnimationFrame(weiter);
+  };
+  const zeichne = () => {
+    liste = gefiltert();
+    gezeigt = 0;
+    zuruecksetzen.disabled = !istGefiltert();
+    if (nachTyp && liste.length) zeichneGruppen();
+    else {
+      const gitter = h('div', { class: 'gitter' });
+      gitterFuer = () => gitter;
+      sprung.hidden = true;
+      setze(flaeche, gitter);
+      mehr();
+    }
+    const stueck = liste.reduce((s, k) => s + k.anzahl, 0);
+    const wert = liste.reduce((s, k) => s + (k.preis ?? 0) * k.anzahl, 0);
+    treffer.textContent = `${mehrzahl(stueck, tr('Karte'), tr('Karten'))}, ${euro(wert)}`;
+    if (!liste.length) {
+      setze(flaeche, h('div', { class: 'leer' }, h('p', {}, zustand.sammlung.length ? tr('Keine Karte passt zu diesen Filtern.') : tr('Deine Sammlung ist noch leer.')),
+        zustand.sammlung.length
+          ? h('button', { onclick: () => zuruecksetzen.click() }, tr('Filter zurücksetzen'))
+          : h('button', { class: 'haupt', onclick: oeffneImport }, tr('ManaBox-Liste importieren'))));
+    }
+  };
+  const neu = () => {
+    ziel.scrollTop = 0;
+    zeichne();
+  };
+  const summiere = () => {
+    const s = zustand.sammlung;
+    kopfzeile.textContent = tr`${zahl(s.reduce((x, k) => x + k.anzahl, 0))} Karten · ${zahl(new Set(s.map((k) => k.karte)).size)} verschiedene · Marktwert ${euro(s.reduce((x, k) => x + (k.preis ?? 0) * k.anzahl, 0))}`;
+  };
+  const filtere = (feld) => (w) => {
+    filter[feld] = w;
+    neu();
+  };
+
+  const sets = [...new Map(zustand.sammlung.map((k) => [k.set, k.setName]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const farbknopf = (f, name) => {
+    const b = h('button', { class: 'farbe', 'aria-pressed': String(filter.farben.has(f)), title: name, onclick: () => {
+      if (f === 'C') filter.farben = new Set(filter.farben.has('C') ? [] : ['C']);
+      else {
+        filter.farben.delete('C');
+        filter.farben.has(f) ? filter.farben.delete(f) : filter.farben.add(f);
+      }
+      for (const x of b.parentElement.querySelectorAll('.farbe')) x.setAttribute('aria-pressed', String(filter.farben.has(x.dataset.f)));
+      neu();
+    }, daten: { f } }, symbol(f));
+    return b;
+  };
+  const haken = (feld, text) => h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: filter[feld], onchange: (e) => filtere(feld)(e.target.checked) }), text);
+
+  setze(ziel,
+    h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: exportiere }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
+    h('div', { class: 'filter' },
+      h('input', { type: 'search', placeholder: tr('Name, Typ, Regeltext oder Deck'), value: filter.text, 'aria-label': tr('Sammlung durchsuchen'), oninput: verzoegert((e) => filtere('text')(e.target.value)) }),
+      h('div', { class: 'farben', role: 'group', 'aria-label': tr('Farben') }, [['W', tr('Weiß')], ['U', tr('Blau')], ['B', tr('Schwarz')], ['R', tr('Rot')], ['G', tr('Grün')], ['C', tr('Farblos')]].map(([f, n]) => farbknopf(f, n))),
+      haken('genau', tr('nur diese Farben')),
+      auswahl(TYPEN, filter.typ, filtere('typ'), tr('Kartentyp')),
+      auswahl([['', tr('Alle Seltenheiten')], ...Object.entries(SELTENHEIT)], filter.seltenheit, filtere('seltenheit'), tr('Seltenheit')),
+      auswahl([['', tr('Alle Sets')], ...sets], filter.set, filtere('set'), 'Set'),
+      auswahl([['', tr('Alle Formate')], ...zustand.status.formate.filter((f) => f.bit).map((f) => [f.id, `Legal in ${f.name}`])], filter.format, filtere('format'), 'Format'),
+      auswahl([['', tr('Foil und Nicht-Foil')], ['glanz', tr('Nur Foil')], ['matt', tr('Nur Nicht-Foil')]], filter.foil, filtere('foil'), tr('Ausführung')),
+      zustand.sammlung.some((k) => k.deck) && auswahl([['', tr('Mit Karten in Decks')], ['liste', tr('Ohne Karten in Decks')], ['decks', tr('Nur Karten in Decks')]], filter.ort, filtere('ort'), tr('Aufbewahrung')),
+      haken('kommandeur', tr('mögliche Commander')),
+      zuruecksetzen,
+      h('span', { class: 'platz' }), treffer,
+      h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Gruppierung') }, [[false, tr('Alle zusammen')], [true, tr('Nach Kartentyp')]].map(([w, t]) => h('button', { 'aria-pressed': String(nachTyp === w), onclick: (e) => {
+        nachTyp = w;
+        for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+        neu();
+      } }, t))),
+      auswahl(Object.entries(ORDNUNG).map(([k, [t]]) => [k, t]), filter.ordnung, filtere('ordnung'), tr('Sortierung'))),
+    sprung, flaeche, ende,
+  );
+  summiere();
+  zeichne();
+
+  const beiAenderung = () => {
+    if (!flaeche.isConnected) return document.removeEventListener('sammlung-geaendert', beiAenderung);
+    // Scrollposition behalten: genauso viele Kacheln wie vorher neu zeichnen.
+    const oben = ziel.scrollTop;
+    const vorher = gezeigt;
+    summiere();
+    zeichne();
+    if (gezeigt < vorher) mehr(vorher - gezeigt);
+    ziel.scrollTop = oben;
+  };
+  document.addEventListener('sammlung-geaendert', beiAenderung);
+}
+
+function oeffneImport() {
+  const importiere = async (modus) => {
+    d.zu();
+    const r = await versuche(() => mtg.csvImportieren(modus));
+    if (!r) return;
+    await zustand.ladeSammlung();
+    melde(tr`${zahl(r.karten)} Karten aus ${zahl(r.zeilen)} Zeilen importiert.`, 'gut');
+    if (r.probleme.length) dialog(tr('Nicht übernommene Zeilen'), h('div', { class: 'inhalt' }, h('ul', {}, r.probleme.map((p) => h('li', {}, p)))));
+  };
+  const d = dialog(tr('ManaBox-Liste importieren'), h('div', { class: 'inhalt' },
+    h('p', {}, tr('Exportiere deine Sammlung in ManaBox als CSV und wähle die Datei hier aus.')),
+    h('div', { class: 'wahl' },
+      h('button', { onclick: () => importiere('ersetzen') }, h('strong', {}, tr('Sammlung ersetzen')), h('span', {}, tr('Die Datei enthält deine komplette Sammlung. Der bisherige Stand wird vorher gesichert, deine Decks bleiben erhalten.'))),
+      h('button', { onclick: () => importiere('hinzu') }, h('strong', {}, tr('Karten dazuzählen')), h('span', {}, tr('Die Datei enthält nur neue Karten.'))))));
+}
+
+async function exportiere() {
+  const stand = await versuche(() => mtg.dienst('exportStand'));
+  if (!stand) return;
+  const speichere = async (aktion, text) => {
+    d.zu();
+    const ergebnis = await versuche(aktion);
+    if (ergebnis) melde(text(ergebnis), 'gut');
+  };
+  const csv = (nurNeue) => () => speichere(() => mtg.csvExportieren(nurNeue), (datei) => tr`Gespeichert unter ${datei}`);
+  const d = dialog(tr('Für ManaBox exportieren'), h('div', { class: 'inhalt' },
+    h('p', {}, tr('Die Dateien lassen sich in ManaBox über den jeweiligen Import einlesen. Schick sie dazu auf dein Handy, zum Beispiel per Mail oder Cloud.')),
+    h('div', { class: 'wahl' },
+      h('button', { disabled: !stand.neu, onclick: csv(true) }, h('strong', {}, tr('Nur neue Karten (CSV)')), h('span', {}, stand.neu ? tr`${mehrzahl(stand.neu, tr('Karte'), tr('Karten'))} seit dem letzten Abgleich. So landet in ManaBox nichts doppelt.` : tr('Seit dem letzten Abgleich ist nichts dazugekommen.'))),
+      h('button', { disabled: !stand.alle, onclick: csv(false) }, h('strong', {}, tr('Ganze Sammlung (CSV)')), h('span', {}, tr`${mehrzahl(stand.alle, tr('Karte'), tr('Karten'))}, ohne Karten in Decks. Danach gilt alles als übertragen.`)),
+      h('button', { disabled: !stand.decks, onclick: () => speichere(() => mtg.decksExportieren(), (r) => tr`${mehrzahl(r.anzahl, 'Deck', 'Decks')} gespeichert in ${r.ordner}`) }, h('strong', {}, tr('Alle Decks (TXT)')), h('span', {}, stand.decks ? tr`${mehrzahl(stand.decks, 'Deck', 'Decks')}, je Deck eine Datei mit Edition, Nummer und Foil.` : tr('Du hast noch keine Decks gespeichert.')))),
+    h('p', { class: 'leise' }, tr('Karten, deren Edition oder Foil du hier geändert hast, zählen als neu. Die alte Fassung löschst du in ManaBox von Hand.'))), { breit: true });
+}
