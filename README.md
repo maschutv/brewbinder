@@ -9,40 +9,53 @@ https://github.com/user-attachments/assets/4f40c15f-704c-49d9-b885-5f3f798f0cb1
 
 ## What is Brewbinder?
 
-You own thousands of cards, but which decks are in there? Brewbinder shows your whole collection with pictures and prices, and builds playable decks from it. It starts with your cards, compares them with real decks, and tells you which missing cards would help the most.
+You own thousands of cards, but which decks are in there? I kept asking myself that, without wanting to buy a pile of cards on Cardmarket first. That's how Brewbinder started: **brew** is what Magic players call building their own decks, and the **binder** is where your cards live. So: brew decks straight from your binder.
+
+Brewbinder shows your whole collection with pictures and prices, and builds playable decks from it. It starts with your cards, compares them with real decks, and tells you which missing cards would help the most. Then you can test the deck right away, or play it against the computer.
 
 ## Features
 
 ### Your collection
-- Every card with picture, price, edition, artwork and foil
+- Every card with picture, price, edition, artwork, foil, language and condition
 - Search and filter by color, rarity, set, format and rules text, or group everything by card type
-- Import your collection from ManaBox (CSV) and export it back
+- Card data and pictures from Scryfall, Cardmarket prices that update every day
+- Import and export for ManaBox and Moxfield. Before an import you see what you already have and what is new, so nothing is counted twice
+
+![Import with comparison against your collection](docs/images/import-sync.jpg)
 
 ### Deck builder
 - Pick a commander and a power level, and get a 100-card deck from your own cards
 - Also builds tournament-style decks for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern
 - Suggests cards you don't own yet, with price and the card they would replace
+- Puts the missing cards on your clipboard as a Cardmarket wants list
 
 ![Choosing a commander in the deck builder](docs/images/builder.jpg)
+
+### Playtest and Forge
+- Playtest any deck like on Moxfield: opening hand and mulligan, tokens with real pictures, counters, life and a key for everything
+- Play against the computer with one click in [Forge](https://github.com/Card-Forge/forge), also Commander with up to 5 opponents. No Forge yet? The app shows you how to get it
+
+![Playtest with battlefield, hand and history](docs/images/playtest.jpg)
 
 ### Analysis
 - Format legality, mana curve, mana sources by color, ramp, card advantage, removal and more
 - Goldfish test with 2,000 simulated games
 
-![Deck with mana curve and roles](docs/images/analysis.jpg)
+![Deck with mana curve, roles and the playtest and Forge buttons](docs/images/deck.jpg)
 
 ### Combos
 - Finds the combos in your decks, including decks you import, and shows the cards with pictures and steps
 
 ![Deck as images with its combos](docs/images/deck-images.jpg)
 
-### Editions, artwork and foil
-- Switch any card to the exact printing you own
+### Editions, language and condition
+- Change edition, artwork, foil, language and condition of any card at any time, also for the cards in your decks
+- Own 3 copies in different languages? Change just 1 of them
 
-![Choosing the edition of a card](docs/images/editions.jpg)
+![Changing language and condition of 1 of 3 copies](docs/images/edit-copy.jpg)
 
 ### And also
-- Import decks as TXT from ManaBox or paste a decklist, and export them again
+- Import decks as TXT from ManaBox or Moxfield, or paste a decklist, and copy them back to Moxfield
 - Automatic updates: new versions are downloaded in the background
 
 ## Installation
@@ -63,9 +76,15 @@ Your collection and decks stay on your PC, in the `Daten` folder next to the app
 
 **Brewbinder baut aus den Karten, die du schon besitzt, starke Magic-Decks.** Die App ist kostenlos, läuft unter Windows und lässt sich unten links auf Deutsch umstellen.
 
-- **Sammlung:** alle Karten mit Bild, Preis, Edition, Artwork und Foil; suchen, filtern und nach Kartentyp gruppieren; Import und Export für ManaBox
-- **Deckbauer:** Commander und Spielstärke wählen und ein Deck aus der eigenen Sammlung bauen lassen, dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
+Die Idee: Welche Decks kann ich mit meinen eigenen Karten bauen, ohne vorher etliche Karten auf Cardmarket zu kaufen? „Brew“ nennt man in der Magic-Szene das Basteln eigener Decks, der „Binder“ ist der Sammelordner. Also: Decks brauen direkt aus deinem Ordner.
+
+- **Deckbauer:** Commander und Spielstärke wählen und ein Deck automatisch aus der eigenen Sammlung bauen lassen, dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
+- **Sammlung:** alle Karten mit Bild, Preis, Edition, Artwork, Foil, Sprache und Zustand; suchen, filtern und nach Kartentyp gruppieren
+- **Scryfall und Cardmarket:** Kartendaten und Bilder von Scryfall, Cardmarket-Preise, die sich täglich aktualisieren, fehlende Karten als Cardmarket-Wunschliste
+- **Import und Export:** für ManaBox und Moxfield, mit Abgleich vor dem Import, damit nichts doppelt gezählt wird
 - **Vorschläge:** Karten, die dir noch fehlen, mit Preis und der Karte, die sie ersetzen
+- **Testspiel und Forge:** Decks durchspielen wie bei Moxfield, mit Mulligan und Tokens, oder mit einem Klick in Forge gegen den Computer spielen, auch Commander mit bis zu 5 Gegnern
+- **Exemplare ändern:** Edition, Foil, Sprache und Zustand jederzeit ändern, auch nur 1 von 3 Exemplaren
 - **Analyse:** Legalität, Manakurve, Manaquellen, Ramp, Removal und ein Goldfish-Test mit 2.000 simulierten Spielen
 - **Combos:** findet Combos in deinen Decks, auch in importierten
 - **Updates:** lädt die App selbst im Hintergrund
@@ -76,6 +95,6 @@ Sammlung und Decks bleiben auf deinem PC im Ordner `Daten`. Für die Combo-Suche
 
 ---
 
-Card data and images: [Scryfall](https://scryfall.com). Deck data: [EDHREC](https://edhrec.com), MTGO and [Commander Spellbook](https://commanderspellbook.com). Brewbinder is not affiliated with any of them. The screenshots show a demo collection. Notes for developers (German): [ENTWICKLUNG.md](ENTWICKLUNG.md)
+Card data and images: [Scryfall](https://scryfall.com). Prices: [Cardmarket](https://www.cardmarket.com) via Scryfall. Deck data: [EDHREC](https://edhrec.com), MTGO and [Commander Spellbook](https://commanderspellbook.com). Playing against the computer: [Forge](https://github.com/Card-Forge/forge). Brewbinder is not affiliated with any of them. The screenshots show a demo collection. Notes for developers (German): [ENTWICKLUNG.md](ENTWICKLUNG.md)
 
 Brewbinder is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
