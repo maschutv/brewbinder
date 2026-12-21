@@ -5,13 +5,46 @@ const crypto = require('node:crypto');
 const { tr } = require('./sprache.js');
 const path = require('node:path');
 const { liesJson, schreibeJson, sichere } = require('./speicher.js');
-const { liesCsv, schreibeCsv, MANABOX_KOPF } = require('./csv.js');
+const { liesCsv, schreibeCsv, MANABOX_KOPF, MOXFIELD_KOPF } = require('./csv.js');
 const { hole } = require('./netz.js');
 const { istStandardland } = require('../deckbau/rollen.js');
 
 const FOIL = new Set(['normal', 'foil', 'etched']);
 const ZUSTAENDE = new Set(['mint', 'near_mint', 'excellent', 'good', 'light_played', 'played', 'poor']);
 const wahr = (s) => String(s).toLowerCase() === 'true';
+
+// Moxfield nutzt amerikanische Zustände (NM, LP, MP, HP, DMG), ManaBox die von Cardmarket.
+const ZUSTAND_VON_MOXFIELD = {
+  m: 'mint', mint: 'mint', nm: 'near_mint', 'near mint': 'near_mint', lp: 'excellent', 'lightly played': 'excellent',
+  mp: 'light_played', played: 'light_played', 'moderately played': 'light_played', hp: 'played', 'heavily played': 'played', d: 'poor', dm: 'poor', dmg: 'poor', damaged: 'poor',
+};
+const ZUSTAND_NACH_MOXFIELD = { mint: 'Mint', near_mint: 'Near Mint', excellent: 'Lightly Played', good: 'Lightly Played', light_played: 'Played', played: 'Heavily Played', poor: 'Damaged' };
+const SPRACHCODES = new Set(['en', 'es', 'fr', 'de', 'it', 'pt', 'ja', 'ko', 'ru', 'zhs', 'zht', 'he', 'la', 'grc', 'ar', 'sa', 'ph']);
+const SPRACHE_VON_MOXFIELD = {
+  english: 'en', spanish: 'es', sp: 'es', french: 'fr', german: 'de', italian: 'it', portuguese: 'pt', japanese: 'ja', jp: 'ja', korean: 'ko', kr: 'ko', russian: 'ru',
+  'simplified chinese': 'zhs', cs: 'zhs', 'traditional chinese': 'zht', ct: 'zht', hebrew: 'he', latin: 'la', 'ancient greek': 'grc', arabic: 'ar', sanskrit: 'sa', phyrexian: 'ph',
+};
+const ZIELE = new Set(['manabox', 'moxfield']);
+const ziel = (z) => {
+  if (!ZIELE.has(z)) throw new Error(tr('Unbekanntes Programm.'));
+  return z;
+};
+
+/** Eine Zeile aus Moxfields CSV in die Spalten von ManaBox übersetzen; danach läuft der Import für beide gleich. */
+function vonMoxfield(z) {
+  const klein = (s) => String(s ?? '').trim().toLowerCase();
+  const sprache = klein(z.Language);
+  // Moxfield schreibt die Zeit ohne Zone, gemeint ist UTC.
+  const zeit = String(z['Last Modified'] ?? '').trim().replace(' ', 'T');
+  const datum = new Date(/T\d\d:\d\d(:[\d.]+)?$/.test(zeit) ? `${zeit}Z` : zeit);
+  return {
+    Name: z.Name, 'Set code': klein(z.Edition), 'Collector number': String(z['Collector Number'] ?? '').trim(), Quantity: z.Count || '1',
+    Foil: klein(z.Foil) || 'normal', Condition: ZUSTAND_VON_MOXFIELD[klein(z.Condition)] ?? 'near_mint',
+    Language: SPRACHE_VON_MOXFIELD[sprache] ?? (SPRACHCODES.has(sprache) ? sprache : 'en'),
+    'Purchase price': z['Purchase Price'] ?? '', Altered: z.Alter ?? '', Proxy: wahr(z['Playtest Card']) || wahr(z.Proxy) ? 'true' : '',
+    Added: Number.isNaN(datum.getTime()) ? '' : datum.toISOString(),
+  };
+}
 const ganz = (w, min, max) => {
   const n = Number(w);
   if (!Number.isInteger(n) || n < min || n > max) throw new Error(tr`Ungültige Anzahl: ${w}`);
@@ -25,7 +58,7 @@ class Sammlung {
   /** deckKarten(): die Karten, die über Decks zum Besitz gehören */
   constructor(ordner, bank, deckKarten = () => []) {
     this.deckKarten = deckKarten;
-    this.abgleichDatei = path.join(ordner, 'abgleich.json');
+    this.ordner = ordner;
     this.datei = path.join(ordner, 'sammlung.json');
     this.sicherungen = path.join(ordner, 'Sicherungen');
     this.bank = bank;
@@ -104,7 +137,7 @@ class Sammlung {
 
   /** Nimmt Karten auf, die aus einem Deck herausgenommen wurden. */
   uebernimm(karten) {
-    for (const { druck, foil, anzahl, seit } of karten) this.ablegen({ ...this.neuerEintrag({ druck, foil, anzahl }), hinzugefuegt: seit });
+    for (const { druck, foil, anzahl, seit, sprache, zustand } of karten) this.ablegen({ ...this.neuerEintrag({ druck, foil, anzahl, sprache, zustand }), hinzugefuegt: seit });
     this.speichern();
   }
 
@@ -144,22 +177,18 @@ class Sammlung {
     this.speichern();
   }
 
-  /**
-   * Liest einen ManaBox-Export ein.
-   * modus 'ersetzen': die Datei ist der neue Gesamtstand. 'hinzu': Karten kommen zum Bestand dazu.
-   */
-  async importiere(text, modus) {
-    if (!['ersetzen', 'hinzu'].includes(modus)) throw new Error(tr('Unbekannte Import-Art.'));
-    const zeilen = liesCsv(text);
-    if (!zeilen.length || !('Name' in zeilen[0]) || !('Scryfall ID' in zeilen[0] || 'Set code' in zeilen[0])) {
-      throw new Error(tr('Die Datei ist kein ManaBox-Export: Es fehlen die Spalten „Name“ und „Scryfall ID“.'));
+  /** Liest einen Sammlungs-Export von ManaBox oder Moxfield; das Format wird an den Spalten erkannt. Ändert noch nichts. */
+  async lies(text) {
+    let zeilen = liesCsv(text);
+    const kopf = zeilen[0] ?? {};
+    const quelle = 'Count' in kopf && 'Name' in kopf && !('Quantity' in kopf) ? 'moxfield' : 'manabox';
+    if (quelle === 'moxfield') zeilen = zeilen.map(vonMoxfield);
+    else if (!zeilen.length || !('Name' in kopf) || !('Scryfall ID' in kopf || 'Set code' in kopf)) {
+      throw new Error(tr('Die Datei ist kein Sammlungs-Export von ManaBox oder Moxfield: Es fehlen die Spalten „Name“ und „Quantity“ oder „Count“.'));
     }
     await this.fehlendeDruckeNachladen(zeilen.map((z) => z['Scryfall ID']).filter((id) => /^[0-9a-f-]{36}$/.test(id)));
-    const basis = modus === 'ersetzen' ? [] : this.eintraege.map((e) => ({ ...e }));
-    const index = new Map(basis.map((e) => [this.schluessel(e), e]));
-    const importiert = new Map();
+    const eintraege = [];
     const probleme = [];
-    let karten = 0;
     for (const z of zeilen) {
       const anzahl = Number(z.Quantity || 1);
       if (!Number.isInteger(anzahl) || anzahl < 1) {
@@ -171,32 +200,87 @@ class Sammlung {
         probleme.push(tr`${z.Name} (${z['Set code']} ${z['Collector number']}): in der Kartenbank nicht gefunden`);
         continue;
       }
-      const e = {
-        uid: crypto.randomUUID(), druck, anzahl, foil: FOIL.has(z.Foil) ? z.Foil : 'normal',
+      eintraege.push({
+        druck, anzahl, foil: FOIL.has(z.Foil) ? z.Foil : 'normal',
         zustand: ZUSTAENDE.has(z.Condition) ? z.Condition : 'near_mint', sprache: z.Language || 'en',
         kaufpreis: z['Purchase price'] ? Number(z['Purchase price']) : null, waehrung: z['Purchase price currency'] || 'EUR',
         hinzugefuegt: z.Added || new Date().toISOString(), proxy: wahr(z.Proxy), misprint: wahr(z.Misprint), altered: wahr(z.Altered), signed: wahr(z.Signed),
         name: z.Name, set: z['Set code'] ?? '', setName: z['Set name'] ?? '', nr: z['Collector number'] ?? '', seltenheit: z.Rarity ?? '', manabox: z['ManaBox ID'] ?? '',
-      };
-      karten += anzahl;
-      importiert.set(this.schluessel(e), (importiert.get(this.schluessel(e)) ?? 0) + anzahl);
+      });
+    }
+    if (!eintraege.length) throw new Error(tr('In der Datei wurde keine einzige bekannte Karte gefunden. Die Sammlung bleibt unverändert.'));
+    return { quelle, zeilen: zeilen.length, eintraege, probleme };
+  }
+
+  /**
+   * Teilt gelesene Karten in schon vorhandene und neue. Verglichen wird je Druck (Karte, Edition, Nummer) und Ausführung,
+   * mit Sammlungsliste und Karten in Decks; Zustand und Sprache zählen nicht, weil Programme sie verschieden einteilen.
+   * Edition und Nummer statt der Scryfall-ID, weil Moxfield nur sie kennt und manche Drucke darin gleich sind.
+   */
+  teile(eintraege) {
+    const art = (e) => {
+      const d = this.bank.drucke.get(e.druck);
+      return `${d ? `${d.karte}|${d.set}|${d.nr}` : e.druck}|${e.foil ?? 'normal'}`;
+    };
+    const rest = new Map();
+    for (const e of [...this.eintraege, ...this.deckKarten()]) rest.set(art(e), (rest.get(art(e)) ?? 0) + e.anzahl);
+    const neu = [];
+    let vorhanden = 0;
+    for (const e of eintraege) {
+      const weg = Math.min(rest.get(art(e)) ?? 0, e.anzahl);
+      rest.set(art(e), (rest.get(art(e)) ?? 0) - weg);
+      vorhanden += weg;
+      if (e.anzahl > weg) neu.push({ ...e, anzahl: e.anzahl - weg });
+    }
+    return { neu, vorhanden };
+  }
+
+  /** Was ein Import brächte, bevor der Nutzer entscheidet. */
+  vorschau({ quelle, zeilen, eintraege, probleme }) {
+    const summe = (l) => l.reduce((s, e) => s + e.anzahl, 0);
+    const { neu, vorhanden } = this.teile(eintraege);
+    return { quelle, zeilen, karten: summe(eintraege), vorhanden, neu: summe(neu), probleme: probleme.length, sammlung: summe(this.eintraege) };
+  }
+
+  async importiere(text, modus) {
+    return this.uebernimmImport(await this.lies(text), modus);
+  }
+
+  /**
+   * Übernimmt gelesene Karten. modus 'ersetzen': die Datei ist der neue Gesamtstand.
+   * 'hinzu': alle Karten der Datei kommen dazu. 'abgleich': nur, was über den vorhandenen Bestand hinausgeht.
+   */
+  uebernimmImport({ quelle, zeilen, eintraege, probleme }, modus) {
+    if (!['ersetzen', 'hinzu', 'abgleich'].includes(modus)) throw new Error(tr('Unbekannte Import-Art.'));
+    const { neu, vorhanden } = modus === 'abgleich' ? this.teile(eintraege) : { neu: eintraege, vorhanden: 0 };
+    // Der Abgleich gilt je Programm: Was aus Moxfield kommt, kennt ManaBox noch nicht. Vor dem Ändern lesen.
+    const bekannt = modus === 'ersetzen' ? null : this.abgleichStand(quelle);
+    const basis = modus === 'ersetzen' ? [] : this.eintraege.map((e) => ({ ...e }));
+    const index = new Map(basis.map((e) => [this.schluessel(e), e]));
+    let karten = 0;
+    for (const roh of neu) {
+      const e = { uid: crypto.randomUUID(), ...roh };
+      karten += e.anzahl;
       const gleich = index.get(this.schluessel(e));
-      if (gleich) gleich.anzahl += anzahl;
+      if (gleich) gleich.anzahl += e.anzahl;
       else {
         index.set(this.schluessel(e), e);
         basis.push(e);
       }
     }
-    if (!karten) throw new Error(tr('In der Datei wurde keine einzige bekannte Karte gefunden. Die Sammlung bleibt unverändert.'));
-    sichere(this.datei, this.sicherungen, { zusatz: `-vor-import-${Date.now()}` });
-    const bekannt = modus === 'ersetzen' ? null : this.abgleichStand();
-    this.eintraege = basis;
-    schreibeJson(this.datei, this.eintraege);
+    if (karten || modus === 'ersetzen') {
+      sichere(this.datei, this.sicherungen, { zusatz: `-vor-import-${Date.now()}` });
+      this.eintraege = basis;
+      schreibeJson(this.datei, this.eintraege);
+    }
     if (bekannt) {
-      for (const [s, n] of importiert) bekannt.set(s, (bekannt.get(s) ?? 0) + n);
-      schreibeJson(this.abgleichDatei, Object.fromEntries(bekannt));
-    } else this.merkeAbgleich();
-    return { zeilen: zeilen.length, karten, probleme };
+      // Das Programm kennt alles aus der Datei; beim Abgleich steckt der alte Stand schon darin.
+      const gelesen = new Map();
+      for (const e of eintraege) gelesen.set(this.schluessel(e), (gelesen.get(this.schluessel(e)) ?? 0) + e.anzahl);
+      for (const [s, n] of gelesen) bekannt.set(s, modus === 'abgleich' ? Math.max(bekannt.get(s) ?? 0, n) : (bekannt.get(s) ?? 0) + n);
+      schreibeJson(this.abgleichDatei(quelle), Object.fromEntries(bekannt));
+    } else this.merkeAbgleich(quelle);
+    return { zeilen, karten, vorhanden, probleme, quelle };
   }
 
   druckFinden(z) {
@@ -228,31 +312,48 @@ class Sammlung {
     }
   }
 
-  // ---------- Abgleich mit ManaBox ----------
-  // Gemerkt wird, was ManaBox schon kennt (letzter Import oder Export). So lassen sich nur die neuen Karten übertragen.
+  // ---------- Abgleich mit ManaBox und Moxfield ----------
+  // Gemerkt wird je Programm, was es schon kennt (letzter Import oder Export). So lassen sich nur die neuen Karten übertragen.
 
-  abgleichStand() {
-    const gemerkt = liesJson(this.abgleichDatei);
-    if (gemerkt) return new Map(Object.entries(gemerkt));
-    // Ohne gemerkten Stand: Karten mit ManaBox-Nummer stammen aus einem Import.
-    return new Map(this.eintraege.filter((e) => e.manabox).map((e) => [this.schluessel(e), e.anzahl]));
+  abgleichDatei(programm = 'manabox') {
+    return path.join(this.ordner, ziel(programm) === 'manabox' ? 'abgleich.json' : `abgleich-${programm}.json`);
   }
 
-  merkeAbgleich(eintraege = this.eintraege) {
+  abgleichStand(programm = 'manabox') {
+    const gemerkt = liesJson(this.abgleichDatei(programm));
+    if (gemerkt) return new Map(Object.entries(gemerkt));
+    // Ohne gemerkten Stand: Karten mit ManaBox-Nummer stammen aus einem ManaBox-Import; Moxfield kennt noch nichts.
+    return new Map(programm === 'manabox' ? this.eintraege.filter((e) => e.manabox).map((e) => [this.schluessel(e), e.anzahl]) : []);
+  }
+
+  merkeAbgleich(programm = 'manabox', eintraege = this.eintraege) {
     const stand = {};
     for (const e of eintraege) stand[this.schluessel(e)] = (stand[this.schluessel(e)] ?? 0) + e.anzahl;
-    schreibeJson(this.abgleichDatei, stand);
+    schreibeJson(this.abgleichDatei(programm), stand);
   }
 
-  /** Exemplare, die seit dem letzten Abgleich dazugekommen sind. */
-  neueEintraege() {
-    const bekannt = this.abgleichStand();
+  /** Exemplare, die seit dem letzten Abgleich mit diesem Programm dazugekommen sind. */
+  neueEintraege(programm = 'manabox') {
+    const bekannt = this.abgleichStand(programm);
     return this.eintraege.map((e) => ({ ...e, anzahl: e.anzahl - (bekannt.get(this.schluessel(e)) ?? 0) })).filter((e) => e.anzahl > 0);
   }
 
-  /** CSV im Format von ManaBox; nurNeue: nur Karten seit dem letzten Abgleich */
-  exportiere(nurNeue = false) {
-    return schreibeCsv(MANABOX_KOPF, (nurNeue ? this.neueEintraege() : this.eintraege).map((e) => ({
+  /** CSV für ManaBox oder Moxfield; nurNeue: nur Karten seit dem letzten Abgleich mit diesem Programm */
+  exportiere(nurNeue = false, programm = 'manabox') {
+    const eintraege = nurNeue ? this.neueEintraege(programm) : this.eintraege;
+    if (ziel(programm) === 'moxfield') {
+      // Edition und Nummer aus den Kartendaten: Moxfield nutzt Scryfalls Kürzel, ManaBox manchmal eigene (FWB statt 3ED).
+      return schreibeCsv(MOXFIELD_KOPF, eintraege.map((e) => {
+        const d = this.bank.drucke.get(e.druck);
+        return {
+        Count: e.anzahl, Name: this.bank.karte(d?.karte)?.name ?? e.name, Edition: String(d?.set ?? e.set ?? '').toLowerCase(),
+        Condition: ZUSTAND_NACH_MOXFIELD[e.zustand] ?? 'Near Mint', Language: SPRACHCODES.has(e.sprache) ? e.sprache : 'en', Foil: e.foil === 'normal' ? '' : e.foil,
+        'Collector Number': d?.nr ?? e.nr, Alter: e.altered ? 'TRUE' : 'FALSE', 'Playtest Card': e.proxy ? 'TRUE' : 'FALSE',
+        'Purchase Price': typeof e.kaufpreis === 'number' ? e.kaufpreis.toFixed(2) : '',
+        };
+      }));
+    }
+    return schreibeCsv(MANABOX_KOPF, eintraege.map((e) => ({
       Name: e.name, 'Set code': e.set, 'Set name': e.setName, 'Collector number': e.nr, Foil: e.foil, Rarity: e.seltenheit, Quantity: e.anzahl,
       'ManaBox ID': e.manabox, 'Scryfall ID': e.druck, 'Purchase price': e.kaufpreis ?? '', Misprint: e.misprint, Altered: e.altered, Signed: e.signed,
       Condition: e.zustand, Language: e.sprache, Proxy: e.proxy, 'Purchase price currency': e.waehrung, Added: e.hinzugefuegt,

@@ -1,5 +1,28 @@
 [
   {
+    "version": "2.9.0",
+    "de": [
+      "Neu: Testspiel. Spiel ein Deck allein durch wie bei Moxfield: Starthand mit Mulligan, ziehen, Karten frei aufs Spielfeld legen und tappen, Leben, Gift und Mana zählen. Jede Aktion hat eine Taste, ? zeigt alle.",
+      "Im Testspiel gibt es Tokens mit echten Kartenbildern. Treasure, Clue und Food liegen als Symbole am Rand und lassen sich einzeln herausziehen.",
+      "Neu: In Forge spielen. Brewbinder legt dein Deck in Forge ab und startet es, dort spielst du gegen Computergegner, auch Commander. Hast du Forge noch nicht, erklärt eine kurze Anleitung, wie du es bekommst.",
+      "Neu: Moxfield. Sammlung als CSV aus Moxfield importieren und für Moxfield exportieren, Decks für Moxfield kopieren und Moxfield-Listen einfügen. Der Commander wird dabei erkannt.",
+      "Beim Import siehst du vorher, wie viele Karten du schon hast und wie viele neu sind. Dann wählst du: alte und neue Karten abgleichen, nur neue hinzufügen oder die Sammlung komplett ersetzen.",
+      "Preise und Kartendaten aktualisieren sich einmal am Tag von selbst.",
+      "Sprache und Zustand lassen sich jederzeit nachträglich ändern, auch bei Karten aus Decks. Mehrere Exemplare kannst du aufteilen, zum Beispiel 1 von 3 auf Deutsch. Dafür gibt es bei jedem Exemplar den Knopf „Bearbeiten“ mit einem übersichtlicheren Dialog.",
+      "Bessere Tauschvorschläge im Deck: Starke und viel gespielte Karten werden nicht mehr nur für eine glattere Manakurve geopfert, und Game Changer weichen nur anderen Game Changern."
+    ],
+    "en": [
+      "New: playtest. Play a deck on your own like on Moxfield: opening hand with mulligan, draw, place cards freely on the battlefield and tap them, track life, poison and mana. Every action has a key, ? shows them all.",
+      "The playtest has tokens with real card images. Treasure, Clue and Food sit as symbols at the side and can be pulled out one by one.",
+      "New: play in Forge. Brewbinder puts your deck into Forge and starts it, where you play against computer opponents, Commander included. If you don't have Forge yet, a short guide explains how to get it.",
+      "New: Moxfield. Import your collection as a CSV from Moxfield and export it for Moxfield, copy decks for Moxfield and paste Moxfield lists. The commander is recognized.",
+      "When importing, you first see how many cards you already have and how many are new. Then you choose: sync old and new cards, add only new ones, or replace your whole collection.",
+      "Prices and card data now update by themselves once a day.",
+      "Language and condition can be changed at any time, also for cards from decks. You can split several copies, for example 1 of 3 in German. Every copy has an “Edit” button with a clearer dialog for this.",
+      "Better swap suggestions in decks: strong and widely played cards are no longer sacrificed just for a smoother mana curve, and Game Changers only make way for other Game Changers."
+    ]
+  },
+  {
     "version": "2.8.1",
     "de": [
       "Behoben: Karten, die du aus einem Deck genommen hast, standen in der Sammlung weiter als „im Deck“. Sie sind jetzt normale Karten deiner Sammlung und bleiben auch erhalten, wenn du das Deck löschst.",

@@ -5,7 +5,7 @@ const { tr } = require('../kern/sprache.js');
 const { maxKopien, zonenliste } = require('../kern/decks.js');
 const { besitzt } = require('../kern/sammlung.js');
 const { istPlaneswalker, passtZusammen, darfAnfuehren } = require('../kern/kommandeur.js');
-const { planCommander, STUFEN } = require('./commander.js');
+const { planCommander, stufeVon, sinnvollerTausch, istStaple, STUFEN } = require('./commander.js');
 const { archetypen, planTurnier, deckung, zusammenfassen, deckFarben } = require('./turnier.js');
 const { stelleZusammen, verbesserungen, Auswahl } = require('./optimierer.js');
 const { waehleLaender, landzahl, landWert, landFarben, farbbedarf, bezahlbar, zaehleQuellen, farbabzug, STANDARDLAND } = require('./manabasis.js');
@@ -245,10 +245,11 @@ class Deckbauer {
     const imDeck = new Set(bau.auswahl.karten.keys());
     const fremd = this.bank.karten.filter((k) => k.papier && !imDeck.has(k) && verfuegbar(k) === 0 && bezahlt(k) && kontext.erlaubt(k));
     const unantastbar = new Set(fest);
+    const sinnvoll = sinnvollerTausch(kontext);
     const kopie = new Auswahl(kontext.plan);
     for (const [k, n] of bau.auswahl.karten) for (let i = 0; i < n; i++) kopie.aendere(k, 1);
 
-    const liste = verbesserungen(kopie, fremd.filter((k) => !istLand(k) && (k.rang !== null || kontext.beliebt(k) > 0)), 24, unantastbar)
+    const liste = verbesserungen(kopie, fremd.filter((k) => !istLand(k) && (k.rang !== null || kontext.beliebt(k) > 0)), 24, { unantastbar, sinnvoll, mindestens: 5 })
       .map((v) => ({ karte: v.rein, ersetzt: v.raus, anzahl: 1, gewinn: v.gewinn, grund: kontext.grund(v.rein) }));
 
     // Kombos, denen genau eine Karte fehlt
@@ -262,7 +263,16 @@ class Deckbauer {
       const text = tr`schließt Combo mit ${partner.join(' + ')} (${v.ergebnis.slice(0, 2).join(', ')})`;
       if (bekannt.has(k)) bekannt.get(k).kombo ??= text;
       else if (liste.filter((x) => x.nurKombo).length < 6) {
-        const raus = [...bau.auswahl.karten.keys()].filter((x) => !unantastbar.has(x) && !v.ids.includes(x)).sort((a, b) => bau.auswahl.verlust(a) - bau.auswahl.verlust(b))[0];
+        // Jede Combo-Karte bekommt einen eigenen Platz, und starke Karten müssen dafür nicht weichen.
+        const raus = [...kopie.karten.keys()].filter((x) => imDeck.has(x) && !unantastbar.has(x) && !v.ids.includes(x.id) && (!x.gc || k.gc) && !istStaple(x))
+          .sort((a, b) => kopie.verlust(a) - kopie.verlust(b))[0];
+        if (!raus) continue;
+        kopie.aendere(raus, -1);
+        if (kopie.verboten(k)) {
+          kopie.aendere(raus, 1);
+          continue;
+        }
+        kopie.aendere(k, 1);
         const e = { karte: k, ersetzt: raus, anzahl: 1, gewinn: 10, grund: kontext.grund(k), kombo: text, nurKombo: true };
         bekannt.set(k, e);
         liste.push(e);
@@ -467,7 +477,7 @@ class Deckbauer {
 
   // ---------- Vorschläge für ein bestehendes Deck ----------
 
-  async vorschlaegeFuerDeck({ deck, maxPreis = null, stufe = 3 }, melde = () => {}) {
+  async vorschlaegeFuerDeck({ deck, maxPreis = null }, melde = () => {}) {
     const f = format(deck.format);
     const zone = (z) => zonenliste(deck, z, this.bank);
     const haupt = zone('haupt');
@@ -483,7 +493,7 @@ class Deckbauer {
       melde(tr('Deckstatistik wird geladen …'));
       const st = await this.statistik(kommandeure, null);
       hinweise.push(...st.hinweise);
-      kontext = planCommander({ bank: this.bank, formatId: deck.format, kommandeure, statistik: st.allgemein, themenStatistik: null, stufe });
+      kontext = planCommander({ bank: this.bank, formatId: deck.format, kommandeure, statistik: st.allgemein, themenStatistik: null, stufe: stufeVon([...kommandeure, ...haupt.map(([k]) => k)]) });
     } else {
       const s = await this.ladeArchetypen(deck.format, melde);
       const eigene = new Map(haupt);
@@ -505,11 +515,13 @@ class Deckbauer {
     // Erst das, was schon in der Sammlung liegt, dann mögliche Käufe.
     const kopie = new Auswahl(kontext.plan);
     for (const [k, n] of auswahl.karten) for (let i = 0; i < n; i++) kopie.aendere(k, 1);
-    const eigene = this.besessen(verfuegbar, (k) => !istLand(k) && kontext.erlaubt(k) && !imDeck.has(k) && frei(k) > 0);
-    const ausSammlung = verbesserungen(kopie, eigene, 15).map((v) => ({ karte: v.rein, ersetzt: v.raus, anzahl: 1, gewinn: v.gewinn, grund: kontext.grund(v.rein) }));
+    const eigene = this.besessen(verfuegbar, (k) => !istLand(k) && kontext.erlaubt(k) && !imDeck.has(k) && frei(k) > 0 && (!f.kommandeur || kontext.bewaehrt(k)));
     const gefunden = kommandeure.length ? await this.sucheKombos(kommandeure, bau, hinweise) : null;
+    // Game Changer und fertige Combos hat der Spieler bewusst im Deck.
+    const fest = kommandeure.length ? [...auswahl.karten.keys()].filter((k) => k.gc || gefunden?.drin.some((v) => v.ids.includes(k.id))) : [];
+    const ausSammlung = verbesserungen(kopie, eigene, 15, f.kommandeur ? { unantastbar: new Set(fest), sinnvoll: sinnvollerTausch(kontext), mindestens: 5 } : {}).map((v) => ({ karte: v.rein, ersetzt: v.raus, anzahl: 1, gewinn: v.gewinn, grund: kontext.grund(v.rein) }));
     const kaufen = f.kommandeur
-      ? this.vorschlaegeCommander({ kontext, bau, verfuegbar, maxPreis, gefunden, kommandeure, fest: [] })
+      ? this.vorschlaegeCommander({ kontext, bau, verfuegbar, maxPreis, gefunden, kommandeure, fest })
       : this.vorschlaegeTurnier({ ...archetyp, vorlage: { ...archetyp.vorlage, karten: archetyp.vorlage.karten.map(([k, n]) => [k, n - (imDeck.has(k) ? Math.min(n, haupt.find(([x]) => x === k)[1]) : 0)]).filter(([, n]) => n > 0) } }, kontext, bau, verfuegbar, maxPreis);
     return { ausSammlung: ausSammlung.map((v) => this.vorschlagAnsicht(v)), kaufen: kaufen.map((v) => this.vorschlagAnsicht(v)), hinweise };
   }

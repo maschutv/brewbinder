@@ -49,4 +49,7 @@ const MANABOX_KOPF = [
   'Purchase price', 'Misprint', 'Altered', 'Signed', 'Condition', 'Language', 'Proxy', 'Purchase price currency', 'Added',
 ];
 
-module.exports = { liesCsv, schreibeCsv, MANABOX_KOPF };
+// Sammlungs-CSV von Moxfield, siehe moxfield.com/help/help-articles/importing-collection
+const MOXFIELD_KOPF = ['Count', 'Name', 'Edition', 'Condition', 'Language', 'Foil', 'Collector Number', 'Alter', 'Playtest Card', 'Purchase Price'];
+
+module.exports = { liesCsv, schreibeCsv, MANABOX_KOPF, MOXFIELD_KOPF };

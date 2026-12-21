@@ -7,16 +7,18 @@ const { parentPort, workerData, Worker } = require('node:worker_threads');
 const { FORMATE, LEGAL_BIT, format, legalitaet } = require('../kern/formate.js');
 const { Kartenbank } = require('../kern/kartenbank.js');
 const { Sammlung, besitzt } = require('../kern/sammlung.js');
-const { Decks, pruefe, verdichte, zonenliste } = require('../kern/decks.js');
+const { Decks, pruefe, verdichte, zonenliste, besitzUid } = require('../kern/decks.js');
 const { leseText, alsText, deckAusDatei, dekodiere, dateiname } = require('../kern/deckdatei.js');
 const { darfAnfuehren, kannPartner, passtZusammen } = require('../kern/kommandeur.js');
-const { Zwischenspeicher } = require('../kern/netz.js');
+const { Zwischenspeicher, hole } = require('../kern/netz.js');
 const { normal } = require('../kern/text.js');
 const { Quellen } = require('../kern/quellen.js');
 const { ROLLEN } = require('../deckbau/rollen.js');
 const { STUFEN } = require('../deckbau/commander.js');
 const { analysiere } = require('../deckbau/analyse.js');
 const { Deckbauer } = require('../deckbau/deckbauer.js');
+const { spielkarte, tokens, sucheTokens, eigenesToken } = require('../deckbau/testspiel.js');
+const { liesTokens } = require('../kern/tokens.js');
 
 const { ordner } = workerData;
 const kartenOrdner = path.join(ordner, 'Kartendaten');
@@ -24,10 +26,14 @@ const bank = new Kartenbank(kartenOrdner);
 bank.laden();
 const decks = new Decks(ordner, bank);
 const sammlung = new Sammlung(ordner, bank, () => decks.eigeneKarten());
+let wartenderImport = null; // gelesene Sammlungsdatei, bis der Nutzer entscheidet, wie sie übernommen wird
 const raeumeDecksAuf = () => decks.gibHerausgenommeneFrei((karten) => sammlung.uebernimm(karten));
 raeumeDecksAuf(); // Bis Version 2.8 blieben herausgenommene Karten dem Deck zugeordnet.
 const quellen = new Quellen(bank, new Zwischenspeicher(path.join(ordner, 'Zwischenspeicher')));
 const bauer = new Deckbauer({ bank, sammlung, decks, quellen });
+
+let katalog = null;
+const tokenkatalog = () => (katalog ??= liesTokens(kartenOrdner).tokens);
 
 const melde = (text) => parentPort.postMessage({ ereignis: 'fortschritt', text });
 
@@ -120,6 +126,18 @@ const METHODEN = {
     rollen: ROLLEN, stufen: Object.entries(STUFEN).map(([n, s]) => ({ stufe: Number(n), name: s.name })),
   }),
 
+  /**
+   * Für die tägliche Aktualisierung: fragt Scryfall, ob es neuere Kartendaten und Preise gibt, und lädt sie nur dann.
+   * Liefert null, wenn nichts zu tun war.
+   */
+  kartendatenPruefen: async () => {
+    if (aktualisierung) return aktualisierung;
+    const { data } = await (await hole('https://api.scryfall.com/bulk-data')).json();
+    const neu = data.find((d) => d.type === 'default_cards')?.updated_at;
+    if (!neu || (bank.quelle && new Date(neu) <= new Date(bank.quelle))) return null;
+    return METHODEN.kartendatenLaden();
+  },
+
   kartendatenLaden: () => {
     aktualisierung ??= new Promise((fertig, fehler) => {
       const w = new Worker(path.join(__dirname, '..', 'kern', 'wandler.js'), { workerData: { aufgabe: 'wandeln', ordner: kartenOrdner, sprache: sprache() } });
@@ -128,6 +146,7 @@ const METHODEN = {
         if (m.fehler) fehler(new Error(m.fehler));
         if (m.fertig) {
           bank.laden();
+          katalog = null;
           fertig(m.fertig);
         }
       });
@@ -163,15 +182,23 @@ const METHODEN = {
     const ausDeck = decks.eigeneKarten().find((e) => e.uid === uid);
     if (!ausDeck) return sammlung.aendere(uid, neu);
     decks.setzeAusgabe(ausDeck.deck.id, ausDeck, neu);
-    return `deck:${ausDeck.deck.id}:${neu.druck}:${neu.foil}`;
+    return besitzUid(ausDeck.deck.id, neu);
   },
-  importCsv: (text, modus) => {
+  /** Liest eine Sammlungsdatei und sagt, wie viel davon schon vorhanden ist; übernommen wird erst mit importCsv. */
+  importVorschau: async (text) => {
     brauchtBank();
-    return sammlung.importiere(String(text), modus);
+    wartenderImport = await sammlung.lies(String(text));
+    return sammlung.vorschau(wartenderImport);
   },
-  exportStand: () => ({ alle: sammlung.eintraege.reduce((s, e) => s + e.anzahl, 0), neu: sammlung.neueEintraege().reduce((s, e) => s + e.anzahl, 0), decks: decks.liste.length }),
-  exportCsv: (nurNeue = false) => sammlung.exportiere(nurNeue),
-  exportFertig: () => sammlung.merkeAbgleich(),
+  importCsv: (modus) => {
+    if (!wartenderImport) throw new Error(tr('Bitte wähle die Datei noch einmal aus.'));
+    const gelesen = wartenderImport;
+    wartenderImport = null;
+    return sammlung.uebernimmImport(gelesen, modus);
+  },
+  exportStand: (programm = 'manabox') => ({ alle: sammlung.eintraege.reduce((s, e) => s + e.anzahl, 0), neu: sammlung.neueEintraege(programm).reduce((s, e) => s + e.anzahl, 0), decks: decks.liste.length }),
+  exportCsv: (nurNeue = false, programm = 'manabox') => sammlung.exportiere(nurNeue, programm),
+  exportFertig: (programm = 'manabox') => sammlung.merkeAbgleich(programm),
 
   deckliste: () => decks.liste.map((d) => {
     const bestand = sammlung.bestand();
@@ -195,8 +222,14 @@ const METHODEN = {
   /** Wertet ein noch nicht gespeichertes Deck aus. */
   deckEntwurf: (d) => deckAnsicht({ name: String(d.name ?? ''), format: format(d.format).id, karten: verdichte(d.karten) }),
   deckAlsText: (d) => alsText({ karten: verdichte(d.karten.map(({ karte, anzahl, zone }) => ({ karte, anzahl, zone }))) }, bank),
-  deckAusText: (text) => leseText(String(text).slice(0, 200000), bank),
-  /** Decks als Textdateien für ManaBox, mit Edition, Nummer und Foil: [{ datei, text }] */
+  /** Eingefügte Liste; in Formaten mit Kommandeur wird er auch ohne Überschrift erkannt (Moxfield setzt ihn nur an den Anfang). */
+  deckAusText: (text, fmt = null) => {
+    const t = String(text).slice(0, 200000);
+    const gelesen = leseText(t, bank);
+    if (!fmt || !format(fmt).kommandeur || gelesen.karten.some((e) => e.zone === 'kommandeur')) return gelesen;
+    return { ...gelesen, karten: deckAusDatei('', t, bank).karten };
+  },
+  /** Decks als Textdateien für ManaBox und Moxfield, mit Edition, Nummer und Foil: [{ datei, text }] */
   deckExport: (ids = null) => {
     const namen = new Set();
     return (ids ? ids.map((id) => decks.hole(id)) : decks.liste).map((d) => {
@@ -207,6 +240,14 @@ const METHODEN = {
       return { datei, text: alsText(mitDrucken(d), bank, { mitDruck: true }) };
     });
   },
+  /** Decks für Forge: Name, Format und je Karte Name, Aufbau und Edition des Drucks. ids = null: alle */
+  forgeDecks: (ids = null) => (ids ? ids.map((id) => decks.hole(id)) : decks.liste).map((d) => ({
+    name: d.name, format: d.format,
+    karten: mitDrucken(d).karten.filter((e) => e.zone !== 'vielleicht').map((e) => {
+      const k = bank.karte(e.karte);
+      return { name: k?.name ?? '?', layout: k?.layout ?? 'normal', anzahl: e.anzahl, zone: e.zone, set: bank.drucke.get(e.druck)?.set ?? null };
+    }),
+  })),
   /** Vorschau für ausgewählte Textdateien; gespeichert wird erst mit deckImport. dateien: [{ name, daten: Uint8Array }] */
   deckdateien: (dateien) => {
     brauchtBank();
@@ -234,6 +275,20 @@ const METHODEN = {
     return { kombos: komboAnsicht(drin), bracket: analysiere({ haupt, kommandeure, groesse: format(formatId).groesse, kombos: gefunden, mitSimulation: false }).bracket };
   },
   deckVorschlaege: (d, optionen = {}) => bauer.vorschlaegeFuerDeck({ deck: d, ...optionen }, melde),
+
+  /** Alles, was die Oberfläche zum Durchspielen eines Decks braucht. */
+  testspiel: (id) => {
+    const deck = deckAnsicht(decks.hole(id));
+    const karten = deck.karten.filter((e) => e.zone === 'haupt' || e.zone === 'kommandeur');
+    if (karten.reduce((s, e) => s + (e.zone === 'haupt' ? e.anzahl : 0), 0) < 7) throw new Error(tr('Für ein Testspiel braucht das Deck mindestens sieben Karten.'));
+    return {
+      id: deck.id, name: deck.name, format: deck.format, tokens: tokens([...new Set(karten.map((e) => bank.karte(e.karte)))], tokenkatalog()),
+      karten: karten.map(({ karte, anzahl, zone, druck, rueck }) => ({ ...spielkarte(bank.karte(karte)), anzahl, zone, druck, rueck })),
+    };
+  },
+
+  tokensuche: (text) => sucheTokens(String(text), tokenkatalog()),
+  eigenesToken: (t) => eigenesToken(t, tokenkatalog()),
 
   kommandeure: ({ format: formatId, nurSammlung = true, text = '', partnerVon = null }) => {
     const bestand = sammlung.bestand();

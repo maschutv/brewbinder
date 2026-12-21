@@ -10,12 +10,13 @@ const rufe = async (kanal, ...args) => {
 
 contextBridge.exposeInMainWorld('mtg', {
   dienst: (methode, ...args) => rufe('dienst', methode, args),
-  csvImportieren: (modus) => rufe('csv-importieren', modus),
-  csvExportieren: (nurNeue) => rufe('csv-exportieren', nurNeue),
+  csvImportieren: () => rufe('csv-importieren'),
+  csvExportieren: (nurNeue, programm) => rufe('csv-exportieren', nurNeue, programm),
   deckdateienOeffnen: () => rufe('deckdateien-oeffnen'),
   deckExportieren: (id) => rufe('deck-exportieren', id),
   decksExportieren: () => rufe('decks-exportieren'),
   programm: () => rufe('programm'),
+  forge: (aktion, ...args) => rufe('forge', aktion, ...args),
   sprache: () => rufe('sprache'),
   setzeSprache: (s) => rufe('sprache-setzen', s),
   kopieren: (text) => rufe('kopieren', text),

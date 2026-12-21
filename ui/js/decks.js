@@ -5,6 +5,7 @@ import { mtg, h, setze, bildAdresse, farbpunkte, auswahl, dialog, bestaetige, me
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
 import { kopfleiste } from './kopfleiste.js';
+import { inForge, forgeDialog } from './forge.js';
 
 const formatWahl = (wert, beiWechsel) => auswahl(zustand.status.formate.map((f) => [f.id, f.name + (f.arena ? ' (Arena)' : '')]), wert, beiWechsel, 'Format');
 
@@ -17,8 +18,8 @@ export async function zeigeDecks(ziel) {
       h('span', { class: d.fehler ? 'warn' : d.fehlt ? '' : 'gut' }, d.fehler ? tr('Noch nicht spielbereit') : d.fehlt ? mehrzahl(d.fehlt, tr('Karte fehlt dir'), tr('Karten fehlen dir')) : tr('Spielbereit, alles vorhanden'))));
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, 'Decks'), h('p', { class: 'zusammen' }, liste.length ? mehrzahl(liste.length, 'Deck', 'Decks') : tr('Noch keine Decks gespeichert'))),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
-    liste.length ? h('div', { class: 'deckgitter' }, liste.map(deckKachel)) : h('div', { class: 'leer' }, h('p', {}, tr('Lass dir ein Deck aus deiner Sammlung bauen, importiere deine Decks aus ManaBox (TXT) oder füge eine Liste aus dem Internet ein.'))));
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { title: tr('Decks an Forge übergeben, Forge oder Adventure starten'), onclick: forgeDialog }, 'Forge'), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
+    liste.length ? h('div', { class: 'deckgitter' }, liste.map(deckKachel)) : h('div', { class: 'leer' }, h('p', {}, tr('Lass dir ein Deck aus deiner Sammlung bauen, importiere deine Decks aus ManaBox oder Moxfield (TXT) oder füge eine Liste aus dem Internet ein.'))));
 }
 
 function neuesDeck() {
@@ -86,7 +87,7 @@ function oeffneListenimport() {
     h('p', {}, tr('Funktioniert mit kopierten Listen aus Moxfield, Archidekt, Arena, MTGGoldfish und ManaBox. Danach siehst du sofort, welche Karten dir fehlen.')),
     h('label', {}, 'Name', name), h('label', {}, 'Format', formatWahl(format, (w) => (format = w))), h('label', {}, tr('Deckliste'), text), haken, hinweis,
     h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: async () => {
-      const r = await versuche(() => mtg.dienst('deckAusText', text.value));
+      const r = await versuche(() => mtg.dienst('deckAusText', text.value, format));
       if (!r) return;
       if (!r.karten.length) return setze(hinweis, tr('In diesem Text wurde keine Karte erkannt. Jede Zeile braucht die Form „1 Sol Ring“.'));
       const neu = await versuche(() => mtg.dienst('deckSpeichern', { name: name.value, format, karten: r.karten, besitz: feld.checked ? r.karten : null }));
@@ -103,6 +104,28 @@ export async function kopiereDeck(deck) {
     await mtg.kopieren(await mtg.dienst('deckAlsText', { karten: deckEintraege(deck.karten) }));
     melde(tr('Deckliste kopiert. Sie lässt sich in Moxfield, Archidekt und Arena einfügen.'), 'gut');
   });
+}
+
+/** Liste kopieren, für Moxfield kopieren oder als Datei für ManaBox und Moxfield speichern. */
+function exportDialog(id, entwurf) {
+  const d = dialog(tr('Deck exportieren'), h('div', { class: 'inhalt' }, h('div', { class: 'wahl' },
+    h('button', { onclick: () => {
+      d.zu();
+      kopiereDeck(entwurf);
+    } }, h('strong', {}, tr('Liste kopieren')), h('span', {}, tr('Nur Anzahl und Name. Passt überall: Moxfield, Archidekt, Arena, MTGO.'))),
+    h('button', { onclick: async () => {
+      d.zu();
+      await versuche(async () => {
+        const [{ text }] = await mtg.dienst('deckExport', [id]);
+        await mtg.kopieren(text);
+        melde(tr('Für Moxfield kopiert, mit Edition, Nummer und Foil. In Moxfield: „New Deck“ und die Liste einfügen.'), 'gut');
+      });
+    } }, h('strong', {}, tr('Für Moxfield kopieren')), h('span', {}, tr('Mit Edition, Sammlernummer und Foil, damit Moxfield genau deine Drucke zeigt.'))),
+    h('button', { onclick: async () => {
+      d.zu();
+      const datei = await versuche(() => mtg.deckExportieren(id));
+      if (datei) melde(tr`Gespeichert unter ${datei}`, 'gut');
+    } }, h('strong', {}, tr('Als Datei speichern (TXT)')), h('span', {}, tr('Mit Edition, Nummer und Foil. Lässt sich in ManaBox und Moxfield importieren.'))))), { breit: true });
 }
 
 export async function zeigeDeck(ziel, id) {
@@ -138,10 +161,7 @@ export async function zeigeDeck(ziel, id) {
       kopf.format = w;
       if (await versuche(() => speichere(flaeche.deck()))) zeigeDeck(ziel, id);
     }), h('label', { class: 'haken', title: tr('Einschalten, wenn dir die Karten dieses Decks gehören, aber nicht in deiner Sammlungsliste stehen.') }, eigenFeld, eigenText)),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: () => kopiereDeck(flaeche.deck()) }, tr('Liste kopieren')), h('button', { onclick: async () => {
-        const datei = await versuche(() => mtg.deckExportieren(id));
-        if (datei) melde(tr`Gespeichert unter ${datei}`, 'gut');
-      } }, tr('Für ManaBox exportieren')), h('button', { class: 'gefahr', onclick: async () => {
+      h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => zustand.gehe('spiel', id) }, tr('Testspiel')), h('button', { title: tr('Gegen Computergegner spielen: Brewbinder legt das Deck in Forge ab und startet es.'), onclick: () => inForge([id]) }, tr('In Forge spielen')), h('button', { onclick: () => exportDialog(id, flaeche.deck()) }, tr('Exportieren')), h('button', { class: 'gefahr', onclick: async () => {
         if (!(await bestaetige(tr('Deck löschen'), deck.eigen ? tr`„${kopf.name}“ wird gelöscht. ${mehrzahl(deck.eigen, tr('Karte zählt'), tr('Karten zählen'))} danach nicht mehr zu deiner Sammlung.` : tr`„${kopf.name}“ wird gelöscht. Deine Sammlung bleibt unverändert.`, tr('Deck löschen')))) return;
         await versuche(() => mtg.dienst('deckLoeschen', id));
         if (deck.eigen) await zustand.ladeSammlung();

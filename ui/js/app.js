@@ -6,16 +6,17 @@ import { zustand } from './zustand.js';
 import { zeigeSammlung } from './sammlung.js';
 import { zeigeDecks, zeigeDeck } from './decks.js';
 import { zeigeBauer } from './bauer.js';
+import { zeigeSpiel } from './spiel.js';
 import { zeigeUeber, zeigeNeues } from './ueber.js';
 import { schliesseDetail } from './detail.js';
 
-const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, bauer: zeigeBauer };
+const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, spiel: zeigeSpiel, bauer: zeigeBauer };
 const inhalt = document.getElementById('inhalt');
 
 export function gehe(ziel, ...args) {
   verbergeVorschau();
   schliesseDetail();
-  const bereich = ziel === 'deck' ? 'decks' : ziel;
+  const bereich = ziel === 'deck' || ziel === 'spiel' ? 'decks' : ziel;
   for (const b of document.querySelectorAll('#leiste [data-ziel]')) {
     if (b.dataset.ziel === bereich) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
@@ -28,7 +29,7 @@ zustand.gehe = gehe;
 function zeigeDatenstand() {
   const alt = zustand.status.stand && Date.now() - new Date(zustand.status.stand) > 14 * 86400000;
   setze(document.getElementById('datenstand'),
-    h('small', {}, zustand.status.stand ? tr`Preise und Karten vom ${datum(zustand.status.stand)}` : tr('Keine Kartendaten')),
+    h('small', { title: tr('Brewbinder holt neue Preise einmal am Tag von selbst, solange das Programm offen ist.') }, zustand.status.stand ? tr`Preise und Karten vom ${datum(zustand.status.stand)}` : tr('Keine Kartendaten')),
     h('button', { class: alt ? '' : 'leise', onclick: aktualisiereKartendaten }, tr('Kartendaten aktualisieren')),
   );
 }
@@ -41,6 +42,30 @@ async function aktualisiereKartendaten() {
   await zustand.ladeSammlung();
   zeigeDatenstand();
   if (ergebnis) melde(tr('Karten und Preise sind auf dem neuesten Stand.'), 'gut');
+}
+
+// ---------- Tägliche Aktualisierung ----------
+// Scryfall erneuert Karten und Preise einmal am Tag. Brewbinder fragt nach, sobald die eigenen Daten älter als 20 Stunden sind,
+// beim Start und danach stündlich; geladen wird nur, wenn es wirklich Neueres gibt. Ohne Internet passiert einfach nichts.
+const TAG = 20 * 3600000;
+let zuletztGefragt = 0;
+async function aktualisiereVonSelbst() {
+  const stand = zustand.status?.stand;
+  if (!zustand.status?.bereit || !stand || Date.now() - new Date(stand) < TAG || Date.now() - zuletztGefragt < 3 * 3600000) return;
+  zuletztGefragt = Date.now();
+  const ziel = document.getElementById('datenstand');
+  setze(ziel, h('small', {}, tr('Neue Preise werden geladen …')));
+  try {
+    const ergebnis = await mtg.dienst('kartendatenPruefen');
+    zustand.status = await mtg.dienst('status');
+    if (ergebnis) {
+      await zustand.ladeSammlung();
+      melde(tr('Preise und Kartendaten sind jetzt von heute.'), 'gut');
+    }
+  } catch {
+    // Kein Internet oder Scryfall nicht erreichbar: beim nächsten Mal wieder.
+  }
+  zeigeDatenstand();
 }
 
 function zeigeErsteinrichtung() {
@@ -78,6 +103,8 @@ async function starte() {
   if (!zustand.status.bereit) return zeigeErsteinrichtung();
   await zustand.ladeSammlung();
   gehe('sammlung');
+  setTimeout(aktualisiereVonSelbst, 20000);
+  setInterval(aktualisiereVonSelbst, 3600000);
 }
 
 for (const b of document.querySelectorAll('#leiste [data-ziel]')) b.addEventListener('click', () => gehe(b.dataset.ziel));

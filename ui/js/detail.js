@@ -35,7 +35,7 @@ export async function zeigeDetail(id, { druck = null, foil = null, uid = null } 
     if (offen?.id === id) zeigeDetail(id, { uid: e.uid });
   };
   const wechsle = (e) => oeffneAusgabewechsel({
-    karte: id, name: k.name, start: e, felder: e.deck ? 'ausgabe' : 'alle',
+    karte: id, name: k.name, start: e, felder: 'alle',
     beiWahl: async (neu) => {
       const neueUid = await versuche(() => mtg.dienst('aendereEintrag', e.uid, neu));
       if (!neueUid) return false;
@@ -49,7 +49,7 @@ export async function zeigeDetail(id, { druck = null, foil = null, uid = null } 
     h('div', {}, h('button', { class: 'link', title: tr('Dieses Exemplar zeigen'), onclick: () => zeigeDetail(id, { uid: e.uid }) }, e.setName),
       h('small', {}, tr`Nr. ${e.nr} · `, h('b', { class: e.foil !== 'normal' ? 'foiltext' : '' }, nameAus(FOIL, e.foil)), [e.zustand && nameAus(ZUSTAENDE, e.zustand), e.sprache && e.sprache !== 'en' && nameAus(SPRACHEN, e.sprache), euro(e.preis)].filter(Boolean).map((t) => ` · ${t}`)),
       e.deck && h('small', {}, tr('im Deck '), h('button', { class: 'link', onclick: () => zustand.gehe('deck', e.deck.id) }, e.deck.name)),
-      h('button', { class: 'link klein', onclick: () => wechsle(e) }, tr('Edition oder Foil ändern'))),
+      h('button', { class: 'exemplar-aendern', title: tr('Edition, Foil, Sprache oder Zustand ändern'), onclick: () => wechsle(e) }, h('span', { 'aria-hidden': 'true' }, '✎'), tr('Bearbeiten'))),
     e.deck ? h('span', { class: 'zaehler' }, h('span', {}, `${e.anzahl}×`)) : h('div', { class: 'zaehler' }, h('button', { 'aria-label': tr('Eine weniger'), onclick: () => aendere(e, e.anzahl - 1) }, '−'), h('span', {}, e.anzahl), h('button', { 'aria-label': tr('Eine mehr'), onclick: () => aendere(e, e.anzahl + 1) }, '+')));
 
   const formate = k.legal.filter((f) => f.stand !== 'nein');

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { stelleZusammen, verbesserungen } = require('../src/deckbau/optimierer.js');
+const { Auswahl, stelleZusammen, verbesserungen } = require('../src/deckbau/optimierer.js');
+const { stufeVon, sinnvollerTausch } = require('../src/deckbau/commander.js');
 const { farbabzug, zaehleQuellen, landFarben, getappt, landzahl, waehleLaender, bezahlbar, farbsymbole } = require('../src/deckbau/manabasis.js');
 const { simuliere, farbenReichen } = require('../src/deckbau/simulation.js');
 const { archetypen } = require('../src/deckbau/turnier.js');
@@ -46,6 +47,36 @@ test('Verbesserungen tauschen Schwaches gegen Starkes und wiederholen sich nicht
   const v = verbesserungen(a, stark, 10);
   assert.deepEqual(v.map((x) => x.rein.name), ['Stark 2', 'Stark 1', 'Stark 0']);
   assert.deepEqual(v.map((x) => x.raus.name), ['Schwach 0', 'Schwach 1', 'Schwach 2']);
+});
+
+test('Verbesserungen opfern keine starken Karten, weil das Deck über einer Grenze liegt', () => {
+  const gc = Array.from({ length: 5 }, (_, i) => k(`GC ${i}`, { w: 90, gc: true }));
+  const schwach = k('Schwach', { w: 10 });
+  const a = new Auswahl(plan({ begrenzt: [{ passt: (x) => x.gc, max: 3 }] }));
+  for (const x of [...gc, schwach]) a.aendere(x, 1);
+  const v = verbesserungen(a, [k('Mittel', { w: 50 }), k('GC neu', { w: 99, gc: true })], 10);
+  assert.deepEqual(v.map((x) => [x.raus.name, x.rein.name]), [['Schwach', 'Mittel']]);
+});
+
+test('Tauschregel: Game Changer und Staples weichen keiner nur beliebten Karte', () => {
+  const synergie = new Map();
+  const tausch = sinnvollerTausch({ plan: { wert: (x) => x.w }, synergie: (x) => synergie.get(x) ?? 0 });
+  const teferi = k("Teferi's Protection", { w: 40, gc: true, rang: 111 });
+  const greaves = k('Lightning Greaves', { w: 60, rang: 13 });
+  const staple = k('Staple', { w: 40, rang: 165 });
+  const passend = k('Passend', { w: 60, rang: 4000 });
+  synergie.set(passend, 0.4);
+  assert.equal(tausch(teferi, greaves), false);
+  assert.equal(tausch(teferi, passend), false);
+  assert.equal(tausch(staple, greaves), false);
+  assert.equal(tausch(staple, passend), true);
+  assert.equal(tausch(k('Nische', { w: 20, rang: 9000 }), greaves), true);
+  assert.equal(tausch(passend, staple), false);
+});
+
+test('Bracket eines vorhandenen Decks richtet sich nach dem, was schon drin ist', () => {
+  const gc = (n) => Array.from({ length: n }, (_, i) => k(`GC ${i}`, { gc: true }));
+  assert.deepEqual([stufeVon(gc(0)), stufeVon(gc(3)), stufeVon(gc(4)), stufeVon([k('Armageddon', { tags: ['mass-land-denial'] })])], [3, 3, 4, 4]);
 });
 
 test('Manabasis: Farben und Tempo von Ländern', () => {

@@ -24,6 +24,27 @@ const grenze = (x) => Math.max(0, Math.min(1, x));
 /** Allgemeine Beliebtheit: Rang 30 → 1, Rang 25.000 → 0 */
 const guete = (k) => (k.rang === null ? 0.12 : grenze(1 - Math.log10(Math.max(k.rang, 30) / 30) / 2.92));
 
+/** Bracket, nach dem ein vorhandenes Deck beurteilt wird: Was schon drin ist, gilt als gewollt. */
+function stufeVon(karten) {
+  const zahl = (passt) => karten.filter(passt).length;
+  const s = STUFEN[3];
+  return zahl((k) => k.gc) > s.gameChanger || zahl((k) => k.tags.includes('extra-turn')) > s.extraZuege || zahl((k) => k.tags.includes('mass-land-denial')) ? 4 : 3;
+}
+
+/** Gehört zu den 500 meistgespielten Commander-Karten. */
+const istStaple = (k) => k.rang !== null && k.rang <= 500;
+
+/**
+ * Ergibt ein Tausch für einen Spieler Sinn? Die Gesamtwertung allein reicht dafür nicht: Sie würde eine starke Karte
+ * auch dann opfern, wenn nur Kurve oder Rollenverteilung etwas glatter werden.
+ */
+const sinnvollerTausch = (kontext) => (raus, rein) => {
+  if (raus.gc && !rein.gc) return false;
+  if (kontext.plan.wert(rein) <= kontext.plan.wert(raus)) return false;
+  // Staples weichen nur Karten, die gerade mit diesem Commander auffällig oft gespielt werden.
+  return !istStaple(raus) || kontext.synergie(rein) >= 0.2;
+};
+
 function planCommander({ bank, formatId, kommandeure, statistik, themenStatistik, stufe }) {
   const f = format(formatId);
   const s = STUFEN[stufe];
@@ -81,6 +102,9 @@ function planCommander({ bank, formatId, kommandeure, statistik, themenStatistik
       const e = eintrag(k);
       return e ? e.anteil * e.faktor : 0;
     },
+    synergie: (k) => eintrag(k)?.synergie ?? 0,
+    /** Wird die Karte wirklich gespielt, mit diesem Commander oder allgemein? */
+    bewaehrt: (k) => (eintrag(k)?.anteil ?? 0) >= 0.03 || (k.rang !== null && k.rang <= (haupt ? 1500 : 5000)),
     grund: (k) => {
       const e = eintrag(k);
       const teile = [];
@@ -95,4 +119,4 @@ function planCommander({ bank, formatId, kommandeure, statistik, themenStatistik
   };
 }
 
-module.exports = { planCommander, STUFEN, guete };
+module.exports = { planCommander, stufeVon, sinnvollerTausch, istStaple, STUFEN, guete };

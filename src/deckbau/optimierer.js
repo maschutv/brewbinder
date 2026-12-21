@@ -37,8 +37,19 @@ class Auswahl {
 
   /** Nutzen des nächsten Exemplars beim aktuellen Stand; -Infinity, wenn eine harte Grenze es verbietet. */
   nutzen(k) {
+    if (this.verboten(k)) return -Infinity;
+    return this.beitrag(k);
+  }
+
+  verboten(k) {
     const { plan } = this;
-    for (let i = 0; i < plan.begrenzt.length; i++) if (this.grenzen[i] >= plan.begrenzt[i].max && plan.begrenzt[i].passt(k)) return -Infinity;
+    for (let i = 0; i < plan.begrenzt.length; i++) if (this.grenzen[i] >= plan.begrenzt[i].max && plan.begrenzt[i].passt(k)) return true;
+    return false;
+  }
+
+  /** Nutzen ohne harte Grenzen. Nur so darf eine Karte bewertet werden, die schon im Deck steckt. */
+  beitrag(k) {
+    const { plan } = this;
     const schon = this.karten.get(k) ?? 0;
     const zuviel = schon + 1 - plan.wunsch(k);
     let n = this.wert(k) * (zuviel > 0 ? 0.8 ** zuviel : 1);
@@ -72,7 +83,7 @@ class Auswahl {
   /** Was ginge verloren, wenn ein Exemplar dieser Karte fehlte? */
   verlust(k) {
     this.aendere(k, -1);
-    const v = this.nutzen(k);
+    const v = this.beitrag(k);
     this.aendere(k, 1);
     return v;
   }
@@ -133,20 +144,21 @@ function stelleZusammen(plan, kandidaten, anzahl, fest = []) {
 /**
  * Sucht Karten außerhalb der Auswahl, die das Deck am meisten verbessern, und nennt jeweils die Karte, die weichen sollte.
  * Jeder Vorschlag baut auf den vorherigen auf, damit sich die Vorschläge nicht gegenseitig überflüssig machen.
+ * sinnvoll(raus, rein): zusätzliche Bedingung für einen Tausch
  */
-function verbesserungen(a, kandidaten, anzahl, unantastbar = new Set()) {
+function verbesserungen(a, kandidaten, anzahl, { unantastbar = new Set(), sinnvoll = () => true, mindestens = 2 } = {}) {
   const vorschlaege = [];
   const neu = new Set();
-  let feld = kandidaten.map((k) => [k, a.nutzen(k)]).sort((x, y) => y[1] - x[1]).slice(0, 400).map(([k]) => k);
+  let feld = kandidaten.map((k) => [k, a.beitrag(k)]).sort((x, y) => y[1] - x[1]).slice(0, 400).map(([k]) => k);
   while (vorschlaege.length < anzahl) {
     let best = null;
     const austauschbar = [...a.karten.keys()].filter((k) => !neu.has(k) && !unantastbar.has(k));
     for (const raus of austauschbar) {
       a.aendere(raus, -1);
-      const alt = a.nutzen(raus);
+      const alt = a.beitrag(raus);
       for (const rein of feld) {
         const g = a.nutzen(rein) - alt;
-        if (g > (best?.gewinn ?? 2)) best = { rein, raus, gewinn: g };
+        if (g > (best?.gewinn ?? mindestens) && sinnvoll(raus, rein)) best = { rein, raus, gewinn: g };
       }
       a.aendere(raus, 1);
     }

@@ -49,7 +49,7 @@ function bildQuelle(adresse) {
 function erlaubterLink(adresse) {
   try {
     const url = new URL(adresse);
-    if (url.protocol === 'https:' && url.host === 'github.com') return url.pathname.startsWith('/maschutv/brewbinder/');
+    if (url.protocol === 'https:' && url.host === 'github.com') return url.pathname.startsWith('/maschutv/brewbinder/') || url.pathname.startsWith('/Card-Forge/forge/releases');
     return url.protocol === 'https:' && ['www.cardmarket.com', 'scryfall.com', 'edhrec.com', 'commanderspellbook.com'].includes(url.host);
   } catch {
     return false;

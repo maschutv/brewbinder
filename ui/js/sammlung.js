@@ -125,7 +125,7 @@ export function zeigeSammlung(ziel) {
       setze(flaeche, h('div', { class: 'leer' }, h('p', {}, zustand.sammlung.length ? tr('Keine Karte passt zu diesen Filtern.') : tr('Deine Sammlung ist noch leer.')),
         zustand.sammlung.length
           ? h('button', { onclick: () => zuruecksetzen.click() }, tr('Filter zurücksetzen'))
-          : h('button', { class: 'haupt', onclick: oeffneImport }, tr('ManaBox-Liste importieren'))));
+          : h('button', { class: 'haupt', onclick: oeffneImport }, tr('Sammlung importieren'))));
     }
   };
   const neu = () => {
@@ -158,7 +158,7 @@ export function zeigeSammlung(ziel) {
 
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: exportiere }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: () => exportiere() }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
     h('div', { class: 'filter' },
       h('input', { type: 'search', placeholder: tr('Name, Typ, Regeltext oder Deck'), value: filter.text, 'aria-label': tr('Sammlung durchsuchen'), oninput: verzoegert((e) => filtere('text')(e.target.value)) }),
       h('div', { class: 'farben', role: 'group', 'aria-label': tr('Farben') }, [['W', tr('Weiß')], ['U', tr('Blau')], ['B', tr('Schwarz')], ['R', tr('Rot')], ['G', tr('Grün')], ['C', tr('Farblos')]].map(([f, n]) => farbknopf(f, n))),
@@ -196,36 +196,59 @@ export function zeigeSammlung(ziel) {
   document.addEventListener('sammlung-geaendert', beiAenderung);
 }
 
-function oeffneImport() {
-  const importiere = async (modus) => {
+/** Datei wählen, Abgleich zeigen und fragen, was in der Datei steht. */
+async function oeffneImport() {
+  const v = await versuche(() => mtg.csvImportieren());
+  if (!v) return;
+  const name = v.quelle === 'moxfield' ? 'Moxfield' : 'ManaBox';
+  const uebernimm = async (modus) => {
     d.zu();
-    const r = await versuche(() => mtg.csvImportieren(modus));
+    const r = await versuche(() => mtg.dienst('importCsv', modus));
     if (!r) return;
     await zustand.ladeSammlung();
-    melde(tr`${zahl(r.karten)} Karten aus ${zahl(r.zeilen)} Zeilen importiert.`, 'gut');
+    melde(modus === 'abgleich'
+      ? (r.karten ? tr`${mehrzahl(r.karten, tr('neue Karte'), tr('neue Karten'))} übernommen, ${zahl(r.vorhanden)} hattest du schon.` : tr('Nichts Neues: Alle Karten der Datei hast du schon.'))
+      : tr`${zahl(r.karten)} Karten aus ${zahl(r.zeilen)} Zeilen importiert (${name}).`, 'gut');
     if (r.probleme.length) dialog(tr('Nicht übernommene Zeilen'), h('div', { class: 'inhalt' }, h('ul', {}, r.probleme.map((p) => h('li', {}, p)))));
   };
-  const d = dialog(tr('ManaBox-Liste importieren'), h('div', { class: 'inhalt' },
-    h('p', {}, tr('Exportiere deine Sammlung in ManaBox als CSV und wähle die Datei hier aus.')),
+  const d = dialog(tr('Sammlung importieren'), h('div', { class: 'inhalt' },
+    h('p', {}, tr`Datei aus ${name}: ${mehrzahl(v.karten, tr('Karte'), tr('Karten'))} in ${zahl(v.zeilen)} Zeilen.`),
+    h('div', { class: 'abgleichzahlen' },
+      h('div', {}, h('strong', {}, zahl(v.vorhanden)), h('span', {}, tr('hast du schon'))),
+      h('div', {}, h('strong', { class: 'gut' }, zahl(v.neu)), h('span', {}, tr('sind neu')))),
+    v.probleme > 0 && h('p', { class: 'warn' }, tr`${mehrzahl(v.probleme, tr('Zeile erkennt'), tr('Zeilen erkennt'))} Brewbinder nicht, die Liste kommt nach dem Import.`),
+    h('p', {}, tr('Was steht in der Datei?')),
     h('div', { class: 'wahl' },
-      h('button', { onclick: () => importiere('ersetzen') }, h('strong', {}, tr('Sammlung ersetzen')), h('span', {}, tr('Die Datei enthält deine komplette Sammlung. Der bisherige Stand wird vorher gesichert, deine Decks bleiben erhalten.'))),
-      h('button', { onclick: () => importiere('hinzu') }, h('strong', {}, tr('Karten dazuzählen')), h('span', {}, tr('Die Datei enthält nur neue Karten.'))))));
+      h('button', { onclick: () => uebernimm('abgleich') }, h('strong', {}, tr('Alte und neue Karten')), h('span', {}, v.neu ? tr`Abgleichen: Nur die ${mehrzahl(v.neu, tr('neue Karte'), tr('neuen Karten'))} kommen dazu. Was du schon hast, bleibt, wie es ist.` : tr('Abgleichen: Es kommt nichts dazu, du hast schon alles.'))),
+      h('button', { onclick: () => uebernimm('hinzu') }, h('strong', {}, tr('Nur neue Karten')), h('span', {}, tr`Alle ${mehrzahl(v.karten, tr('Karte'), tr('Karten'))} kommen zu deiner Sammlung dazu, auch wenn du sie schon hast.`)),
+      h('button', { onclick: () => uebernimm('ersetzen') }, h('strong', {}, tr('Meine komplette Sammlung')), h('span', {}, tr('Die Datei ersetzt deine Sammlungsliste. Der bisherige Stand wird vorher gesichert, deine Decks bleiben erhalten.')))),
+    h('p', { class: 'leise' }, tr('Verglichen wird je Druck und Foil, mit deiner Sammlung und den Karten in deinen Decks.'))), { breit: true });
 }
 
-async function exportiere() {
-  const stand = await versuche(() => mtg.dienst('exportStand'));
+const PROGRAMME = { manabox: 'ManaBox', moxfield: 'Moxfield' };
+
+async function exportiere(programm = 'manabox') {
+  const name = PROGRAMME[programm];
+  const stand = await versuche(() => mtg.dienst('exportStand', programm));
   if (!stand) return;
   const speichere = async (aktion, text) => {
     d.zu();
     const ergebnis = await versuche(aktion);
     if (ergebnis) melde(text(ergebnis), 'gut');
   };
-  const csv = (nurNeue) => () => speichere(() => mtg.csvExportieren(nurNeue), (datei) => tr`Gespeichert unter ${datei}`);
-  const d = dialog(tr('Für ManaBox exportieren'), h('div', { class: 'inhalt' },
-    h('p', {}, tr('Die Dateien lassen sich in ManaBox über den jeweiligen Import einlesen. Schick sie dazu auf dein Handy, zum Beispiel per Mail oder Cloud.')),
+  const csv = (nurNeue) => () => speichere(() => mtg.csvExportieren(nurNeue, programm), (datei) => tr`Gespeichert unter ${datei}`);
+  const d = dialog(tr('Sammlung exportieren'), h('div', { class: 'inhalt' },
+    h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Ziel') }, Object.entries(PROGRAMME).map(([w, t]) => h('button', { 'aria-pressed': String(w === programm), onclick: () => {
+      if (w === programm) return;
+      d.zu();
+      exportiere(w);
+    } }, t))),
+    h('p', {}, programm === 'moxfield'
+      ? tr('In Moxfield öffnest du unter Collection den Import, wählst als Format „Moxfield“ und lädst die CSV hoch. Decks legst du dort mit „New Deck“ und „Import from file“ an.')
+      : tr('Die Dateien lassen sich in ManaBox über den jeweiligen Import einlesen. Schick sie dazu auf dein Handy, zum Beispiel per Mail oder Cloud.')),
     h('div', { class: 'wahl' },
-      h('button', { disabled: !stand.neu, onclick: csv(true) }, h('strong', {}, tr('Nur neue Karten (CSV)')), h('span', {}, stand.neu ? tr`${mehrzahl(stand.neu, tr('Karte'), tr('Karten'))} seit dem letzten Abgleich. So landet in ManaBox nichts doppelt.` : tr('Seit dem letzten Abgleich ist nichts dazugekommen.'))),
+      h('button', { disabled: !stand.neu, onclick: csv(true) }, h('strong', {}, tr('Nur neue Karten (CSV)')), h('span', {}, stand.neu ? tr`${mehrzahl(stand.neu, tr('Karte'), tr('Karten'))} seit dem letzten Abgleich. So landet in ${name} nichts doppelt.` : tr('Seit dem letzten Abgleich ist nichts dazugekommen.'))),
       h('button', { disabled: !stand.alle, onclick: csv(false) }, h('strong', {}, tr('Ganze Sammlung (CSV)')), h('span', {}, tr`${mehrzahl(stand.alle, tr('Karte'), tr('Karten'))}, ohne Karten in Decks. Danach gilt alles als übertragen.`)),
       h('button', { disabled: !stand.decks, onclick: () => speichere(() => mtg.decksExportieren(), (r) => tr`${mehrzahl(r.anzahl, 'Deck', 'Decks')} gespeichert in ${r.ordner}`) }, h('strong', {}, tr('Alle Decks (TXT)')), h('span', {}, stand.decks ? tr`${mehrzahl(stand.decks, 'Deck', 'Decks')}, je Deck eine Datei mit Edition, Nummer und Foil.` : tr('Du hast noch keine Decks gespeichert.')))),
-    h('p', { class: 'leise' }, tr('Karten, deren Edition oder Foil du hier geändert hast, zählen als neu. Die alte Fassung löschst du in ManaBox von Hand.'))), { breit: true });
+    h('p', { class: 'leise' }, tr`Karten, deren Edition oder Foil du hier geändert hast, zählen als neu. Die alte Fassung löschst du in ${name} von Hand.`)), { breit: true });
 }

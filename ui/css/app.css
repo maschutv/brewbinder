@@ -43,6 +43,8 @@ button.gross { padding: 11px 26px; font-size: 17px; }
 button.leise { background: none; border-color: transparent; }
 button.breit { width: 100%; }
 button.link { background: none; border: 0; padding: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.exemplar-aendern { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 3px 10px; font-size: 13px; }
+.exemplar-aendern span { font-size: 14px; line-height: 1; }
 button.gefahr { color: var(--schlecht); }
 :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 input[type='checkbox'] { accent-color: var(--akzent); width: 16px; height: 16px; margin: 0; }
@@ -313,6 +315,10 @@ details[open] summary { margin-bottom: 8px; }
 .wahl button { display: grid; gap: 3px; text-align: left; white-space: normal; padding: 12px 14px; align-content: start; }
 button:disabled { opacity: 0.5; cursor: default; }
 .wahl span { font-size: 13px; color: var(--leise); }
+.abgleichzahlen { display: flex; gap: 28px; margin: 4px 0 6px; }
+.abgleichzahlen div { display: grid; }
+.abgleichzahlen strong { font-size: 26px; line-height: 1.1; }
+.abgleichzahlen span { font-size: 13px; color: var(--leise); }
 .optionen { margin-bottom: 14px; }
 .archetypen li { display: grid; grid-template-columns: 208px minmax(0, 1fr) 270px auto; gap: 22px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linie); }
 .kern { display: flex; gap: 4px; }
@@ -348,6 +354,27 @@ dialog .inhalt li { padding: 3px 0; }
 .angaben p { flex-basis: 100%; }
 .angaben input[type='number'] { width: 76px; }
 .angaben select { max-width: 150px; }
+.druckwahl .angaben > p { flex: 0 0 100%; max-width: none; margin: 0; }
+.angaben { align-items: flex-end; }
+.angaben .feld { display: grid; gap: 2px; align-content: end; }
+.angaben .feld > span { font-size: 12px; color: var(--leise); }
+.angaben > p.teilung { flex: 0 0 100%; max-width: none; margin: 0; font-size: 13px; color: var(--leise); }
+.angaben > button.haupt { align-self: end; }
+.druckgitter[hidden] { display: none; }
+.forgehilfe ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.forgehilfe p[hidden] { display: none; }
+.exemplarkopf { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+.exemplarbild img { width: 100%; aspect-ratio: 63 / 88; border-radius: 11px; display: block; }
+.exemplar { display: grid; gap: 18px; }
+.exemplar h3 { margin: 0; font-size: 20px; }
+.exemplar .abschnitt { display: grid; gap: 6px; justify-items: start; }
+.exemplar .abschnitt p { margin: 0; }
+.exemplar .titel, .exemplar .feld > span { font-size: 12px; color: var(--leise); }
+.exemplar .felder { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 14px 18px; }
+.exemplar .feld { display: grid; gap: 4px; }
+.exemplar .feld select, .exemplar .feld input { width: 100%; max-width: none; }
+.exemplar .teilung { margin: 0; max-width: 62ch; font-size: 13px; color: var(--leise); }
+.exemplar .aktionen { justify-content: flex-end; border-top: 1px solid var(--linie); padding-top: 16px; }
 .druckgitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
 .druck { align-self: start; background: none; padding: 5px; border: 2px solid transparent; }
 .druck img { width: 100%; aspect-ratio: 63 / 88; border-radius: 5px; display: block; }
@@ -357,7 +384,144 @@ dialog .inhalt li { padding: 3px 0; }
 .meldung.gut { color: var(--gut); }
 .meldung.fehler { color: var(--schlecht); border-color: var(--schlecht); }
 
+/* Testspiel: füllt das ganze Fenster neben der Navigation */
+#inhalt:has(> .testspiel) { overflow: hidden; padding: 0; scrollbar-gutter: auto; }
+.testspiel { --kb: clamp(66px, 11vh, 124px); height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 250px; }
+.spielkopf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 7px 16px; border-bottom: 1px solid var(--linie); background: var(--flaeche); }
+.spielkopf button { padding: 3px 10px; font-size: 14px; }
+.spielkopf .knoepfe { margin-left: auto; align-items: center; gap: 8px 14px; font-size: 14px; }
+.spieltitel { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.testspiel kbd { display: inline-block; min-width: 19px; margin-left: 7px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font: 600 11px/17px var(--zahl); text-align: center; opacity: 0.65; }
+.zaehler { display: flex; align-items: center; gap: 5px; }
+.zaehler span { color: var(--leise); font-size: 14px; }
+.zaehler output, .markenliste output { min-width: 26px; text-align: center; font: 600 18px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+.spielkopf .zaehler button { padding: 0 7px; }
+.tisch { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; }
+.feldrahmen { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; }
+.spielfeld { min-width: 0; min-height: 0; overflow-y: auto; }
+.feldflaeche { position: relative; box-sizing: border-box; min-height: 100%; display: grid; align-content: space-evenly; gap: 6px; padding: 8px 16px; }
+/* Frei hingelegte Karten: --x und --y sind die Kartenmitte, am Rand bleibt die Karte ganz sichtbar. */
+.freie { position: absolute; inset: 0; pointer-events: none; }
+.freie .platz { position: absolute; width: var(--kb); pointer-events: auto; left: clamp(var(--kb) * 0.5, var(--x), 100% - var(--kb) * 0.5); top: clamp(var(--kb) * 0.7, var(--y), 100% - var(--kb) * 0.7); transform: translate(-50%, calc(var(--kb) * 0.7 - 100%)); }
+.spielfeld .freie .spielkarte.getappt { transform: rotate(90deg); }
+.aufraeumen { position: absolute; top: 8px; left: 12px; z-index: 3; padding: 3px 10px; font-size: 13px; }
+.vorrat { width: 104px; padding: 10px 8px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border-left: 1px solid var(--linie); }
+.vorratsstueck { position: relative; display: grid; justify-items: center; gap: 3px; font-size: 13px; }
+.vorratsstueck .bild { width: 64px; height: 64px; padding: 0; border: 2px solid var(--balken); border-radius: 50%; overflow: hidden; background: var(--flaeche2); cursor: pointer; }
+.vorratsstueck .bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vorratsstueck.leer .bild { opacity: 0.35; border-color: var(--linie); cursor: default; }
+.vorratsstueck output { position: absolute; top: -2px; right: 8px; min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--text); color: var(--grund); font: 700 15px/24px var(--zahl); text-align: center; pointer-events: none; }
+.vorratsstueck.leer output { background: var(--flaeche2); color: var(--leise); }
+.vorratsstueck > span { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.vorratsstueck > span strong { font-weight: 500; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.vorratsstueck > span button { width: 20px; height: 20px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; line-height: 1; }
+.vorratsstueck > span button:hover:not(:disabled) { background: var(--flaeche2); }
+.vorratsstueck > span button:disabled { opacity: 0.3; }
+.vorratsstueck small { color: var(--leise); font-size: 11px; }
+.vorratsstueck small:empty { display: none; }
+.reihe, .spielhand { display: flex; justify-content: center; min-width: 0; }
+.reihe { min-height: calc(var(--kb) * 1.4); gap: 6px; align-items: flex-end; }
+/* Wird es eng, schrumpfen die Plätze und die Karten liegen übereinander; die letzte bleibt ganz sichtbar. */
+.platz { position: relative; flex: 0 1 var(--kb); min-width: 0; height: calc(var(--kb) * 1.4 + var(--angelegt, 0) * 20px); }
+.platz.quer { flex-basis: calc(var(--kb) * 1.4); }
+.platz:last-child { flex-shrink: 0; }
+.platz:hover, .platz:focus-within { z-index: 2; }
+.spielkarte { position: absolute; bottom: 0; left: 0; width: var(--kb); aspect-ratio: 63 / 88; background: none; border: 0; padding: 0; border-radius: 5px; transition: transform 0.14s ease-out; }
+.platz .spielkarte:nth-last-child(2) { bottom: 20px; }
+.platz .spielkarte:nth-last-child(3) { bottom: 40px; }
+.platz .spielkarte:nth-last-child(4) { bottom: 60px; }
+.platz .spielkarte:nth-last-child(n + 5) { bottom: 80px; }
+.spielfeld .spielkarte.getappt { transform: translateX(calc(var(--kb) * 0.2)) rotate(90deg); }
+.spielkarte .bild, .ablage .bild { display: block; width: 100%; aspect-ratio: 63 / 88; border-radius: 5px; overflow: hidden; background: var(--flaeche2); }
+.spielkarte img, .ablage img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.spielkarte.gewaehlt .bild { outline: 3px solid var(--akzent); }
+.ruecken { display: block; height: 100%; border: 5px solid #17110c; border-radius: 5px; background: radial-gradient(ellipse at center, #b98a4c 0 18%, #6d4320 45%, #40250f 100%); }
+.marken { position: absolute; inset: auto 3px 3px 3px; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 3px; pointer-events: none; }
+.marken span { background: #0b1213; color: var(--text); border: 1px solid var(--text); border-radius: 4px; padding: 0 5px; font: 600 13px/1.5 var(--zahl); }
+.tokenbild { display: grid; align-content: space-between; height: 100%; padding: 6px; text-align: left; white-space: normal; overflow: hidden; overflow-wrap: anywhere; border: 4px solid #0b1213; border-radius: 5px; color: #10181a; background: #b9c2c4; font-size: 13px; line-height: 1.2; }
+.tokenbild small { color: inherit; font-size: 11px; line-height: 1.2; padding-bottom: 20px; }
+.tokenbild.farbe-W { background: #efe8cd; }
+.tokenbild.farbe-U { background: #9cc6e4; }
+.tokenbild.farbe-B { background: #a59bab; }
+.tokenbild.farbe-R { background: #e9a08a; }
+.tokenbild.farbe-G { background: #9fcea6; }
+.tokenbild.mehrfarbig { background: #dfc677; }
+.spielleiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 52px; padding: 6px 16px; border-block: 1px solid var(--linie); background: var(--flaeche); font-size: 14px; }
+.spielleiste button { padding: 5px 10px; font-size: 14px; }
+.spielleiste > .knoepfe { align-items: center; justify-content: flex-end; gap: 6px; }
+.spielleiste .zug { font: 600 19px/1 var(--zahl); margin-right: 8px; }
+.spielhinweis { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.manapool { display: flex; align-items: center; gap: 6px; }
+.manafeld { display: flex; align-items: center; border: 1px solid var(--linie); border-radius: 20px; padding: 2px; background: var(--grund); }
+.manafeld button { padding: 0; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; font-size: 16px; line-height: 1; }
+.manafeld button:hover:not(:disabled) { background: var(--flaeche2); }
+.manafeld button:disabled { opacity: 0.3; cursor: default; }
+.manafeld .menge { display: flex; align-items: center; gap: 5px; min-width: 46px; justify-content: center; opacity: 0.45; }
+.manafeld .symbol, .flug { width: 24px; height: 24px; }
+.manafeld output { font: 600 20px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+.manafeld.voll { border-color: var(--text); background: var(--flaeche2); }
+.manafeld.voll .menge { opacity: 1; }
+.manafeld.neu .menge { animation: manaplus 0.35s ease-out 0.3s; }
+@keyframes manaplus { 40% { transform: scale(1.3); } }
+.flug { position: fixed; top: 0; left: 0; z-index: 20; pointer-events: none; }
+.spielkarte.spielbar .bild { box-shadow: 0 0 0 2px var(--balken), 0 0 12px 2px #5fa8a0aa; }
+.tastenliste { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin-top: 10px; }
+.tastenliste dt { display: flex; gap: 5px; }
+dialog kbd { min-width: 26px; padding: 1px 7px; border: 1px solid var(--leise); border-radius: 4px; background: var(--flaeche2); font: 600 13px/20px var(--zahl); text-align: center; height: 24px; }
+.zweispaltig { grid-template-columns: 1fr 1fr; gap: 20px 36px; }
+.zweispaltig .ganz { grid-column: 1 / -1; display: grid; gap: 8px; }
+.unten { display: flex; gap: 18px; padding: 12px 16px; }
+.spielhand { flex: 1; gap: 4px; align-items: flex-start; }
+.spielhand .spielkarte:hover, .spielhand .spielkarte:focus-visible { transform: translateY(-10px); }
+.spielstapel { --kb: clamp(58px, 9.4vh, 104px); display: flex; gap: 10px; }
+.ablage { width: var(--kb); padding: 0; border: 0; background: none; font-size: 12px; text-align: center; white-space: nowrap; color: var(--leise); }
+.ablage.kommando { width: auto; }
+.ablage:disabled { cursor: default; }
+.kommandokarten { display: flex; justify-content: center; gap: 4px; min-width: var(--kb); height: calc(var(--kb) * 88 / 63); }
+.kommandokarten .spielkarte { position: relative; }
+.ablageplatz { position: relative; }
+.ablageplatz .mehr { position: absolute; top: 4px; right: 4px; padding: 0 7px; background: #0b1213; }
+.spielseite { border-left: 1px solid var(--linie); padding: 12px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; min-height: 0; background: var(--flaeche); }
+.spielvorschau { min-height: 315px; }
+.spielvorschau img { width: 100%; border-radius: 4.7% / 3.4%; display: block; }
+.tokentext { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--linie); border-radius: var(--radius); }
+.spielverlauf { margin: 0; padding: 0; list-style: none; overflow-y: auto; font-size: 13px; color: var(--leise); }
+.spielverlauf li { padding: 2px 0; }
+.spielverlauf .zug { color: var(--text); font-weight: 600; border-bottom: 1px solid var(--linie); margin-bottom: 4px; }
+.spielmenue { position: fixed; inset: auto; margin: 0; padding: 5px; background: #070d0e; color: var(--text); border: 1px solid var(--leise); border-radius: var(--radius); max-height: 80vh; overflow-y: auto; }
+.spielmenue:popover-open { display: grid; }
+.spielmenue button { display: flex; justify-content: space-between; align-items: center; gap: 18px; background: none; border: 0; text-align: left; padding: 5px 12px; font-size: 14px; }
+.spielmenue.farbwahl:popover-open { display: flex; }
+.farbwahl button { gap: 2px; padding: 8px 10px; }
+.farbwahl .symbol { width: 24px; height: 24px; }
+.spielmenue button:hover, .spielmenue button:focus-visible { background: var(--flaeche2); }
+.spielmenue hr { width: 100%; border: 0; border-top: 1px solid var(--linie); margin: 4px 0; }
+.markenliste { display: grid; gap: 6px; }
+.markenliste div { display: grid; grid-template-columns: 1fr auto 44px auto; align-items: center; }
+.markenliste button { padding: 1px 12px; }
+dialog form.knoepfe input[type='text'] { flex: 1 1 150px; min-width: 0; }
+.tokenwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.tokenwahl button { display: grid; gap: 6px; align-content: start; padding: 0; border: 0; background: none; font-size: 13px; white-space: normal; line-height: 1.25; }
+.tokenwahl .bild { display: block; aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; background: var(--flaeche2); }
+.tokenwahl .bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tokenwahl button:hover .bild, .tokenwahl button:focus-visible .bild { box-shadow: 0 0 0 3px var(--akzent); }
+.tokenfrei input[type='search'] { flex: 1 1 260px; }
+.tokenfrei { align-items: center; }
+.tokenfrei input[type='number'] { width: 70px; }
+.zonenansicht .filter { padding: 0; }
+.zonenansicht .gitter { min-height: 300px; align-content: start; }
+.ansehen { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.ansehen > div { display: grid; gap: 6px; align-content: start; width: 170px; flex: none; }
+.ansehen img { width: 100%; border-radius: 6px; }
+
 @media (max-width: 1280px) {
+  .testspiel { grid-template-columns: minmax(0, 1fr) 200px; }
+  .spielleiste { gap: 5px 12px; padding: 5px 10px; }
+  .spielleiste button { padding: 4px 6px; font-size: 13px; }
+  .spielleiste .manafeld button { padding: 0; }
+  .spielleiste > .knoepfe { gap: 4px; }
+  .testspiel kbd { margin-left: 4px; }
+  .spielvorschau { min-height: 246px; }
   .archetypen li { grid-template-columns: 208px minmax(0, 1fr) auto; }
   .archetypen .deckung { grid-column: 2; grid-row: 2; }
   .deckflaeche { grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; }

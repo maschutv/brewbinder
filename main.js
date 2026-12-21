@@ -19,6 +19,8 @@ const { liesNeues, neuesSeit } = require('./src/kern/neues.js');
 const { helferZiel, orte } = require('./src/kern/update.js');
 const { Warteschlange } = require('./src/kern/warteschlange.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('./src/kern/adressen.js');
+const forge = require('./src/kern/forge.js');
+const { dateiname } = require('./src/kern/deckdatei.js');
 
 const UI = path.join(__dirname, 'ui');
 const START = 'app://ui/index.html';
@@ -81,6 +83,18 @@ function einstellungen() {
   }
 }
 const merke = (neu) => schreibeJson(EINSTELLUNGEN, { ...einstellungen(), ...neu });
+
+/** Forge-Ordner: gemerkt oder an den üblichen Orten gefunden; null, wenn es keinen gibt. */
+function forgeOrdner() {
+  const gemerkt = einstellungen().forge;
+  if (forge.istForge(gemerkt)) return gemerkt;
+  const gefunden = forge.findeForge();
+  if (gefunden) merke({ forge: gefunden });
+  return gefunden;
+}
+let forgeKarten = null; // { ordner, editionen }, einmal gelesen je Ordner
+const forgeEditionen = (ordner) => (forgeKarten?.ordner === ordner ? forgeKarten : (forgeKarten = { ordner, editionen: forge.liesEditionen(ordner) })).editionen;
+const forgeStand = (ordner) => ordner && { ordner, version: forge.version(ordner), adventure: fs.existsSync(path.join(ordner, forge.PROGRAMME.adventure)) };
 
 function ladeSprache() {
   const gemerkt = einstellungen().sprache;
@@ -153,12 +167,12 @@ function registriereAnfragen() {
     return { wert: true };
   });
 
-  bediene('csv-importieren', async (modus) => {
-    const wahl = await dialog.showOpenDialog(fenster, { title: tr('ManaBox-Export auswählen'), filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }], properties: ['openFile'] });
+  bediene('csv-importieren', async () => {
+    const wahl = await dialog.showOpenDialog(fenster, { title: tr('Sammlung auswählen (CSV aus ManaBox oder Moxfield)'), filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }], properties: ['openFile'] });
     if (wahl.canceled) return { wert: null };
     const [datei] = wahl.filePaths;
     if ((await fs.promises.stat(datei)).size > 50e6) return { fehler: tr('Die Datei ist zu groß für einen Sammlungs-Export.') };
-    return frage('importCsv', await fs.promises.readFile(datei, 'utf8'), modus);
+    return frage('importVorschau', await fs.promises.readFile(datei, 'utf8'));
   });
 
   bediene('deckdateien-oeffnen', async () => {
@@ -176,7 +190,7 @@ function registriereAnfragen() {
     const antwort = await frage('deckExport', [String(id)]);
     if (antwort.fehler) return antwort;
     const [{ datei, text }] = antwort.wert;
-    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Deck für ManaBox exportieren'), defaultPath: datei, filters: [{ name: tr('Textdateien'), extensions: ['txt'] }] });
+    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Deck als Datei speichern'), defaultPath: datei, filters: [{ name: tr('Textdateien'), extensions: ['txt'] }] });
     if (wahl.canceled) return { wert: null };
     await fs.promises.writeFile(wahl.filePath, text);
     return { wert: wahl.filePath };
@@ -188,20 +202,53 @@ function registriereAnfragen() {
     const antwort = await frage('deckExport');
     if (antwort.fehler) return antwort;
     // Immer ein neuer Unterordner, damit nichts Vorhandenes überschrieben wird.
-    const ordner = path.join(wahl.filePaths[0], `ManaBox-Decks ${new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-')}`);
+    const ordner = path.join(wahl.filePaths[0], `Brewbinder-Decks ${new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-')}`);
     await fs.promises.mkdir(ordner);
     for (const { datei, text } of antwort.wert) await fs.promises.writeFile(path.join(ordner, datei), text);
     return { wert: { ordner, anzahl: antwort.wert.length } };
   });
 
-  bediene('csv-exportieren', async (nurNeue) => {
-    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Sammlung exportieren'), defaultPath: `${nurNeue ? tr('Neue-Karten') : tr('Sammlung')}-${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }] });
+  bediene('csv-exportieren', async (nurNeue, programm = 'manabox') => {
+    if (!['manabox', 'moxfield'].includes(programm)) return { fehler: tr('Nicht erlaubt.') };
+    const vorne = programm === 'moxfield' ? 'Moxfield-' : '';
+    const wahl = await dialog.showSaveDialog(fenster, { title: tr('Sammlung exportieren'), defaultPath: `${vorne}${nurNeue ? tr('Neue-Karten') : tr('Sammlung')}-${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: tr('CSV-Dateien'), extensions: ['csv'] }] });
     if (wahl.canceled) return { wert: null };
-    const antwort = await frage('exportCsv', Boolean(nurNeue));
+    const antwort = await frage('exportCsv', Boolean(nurNeue), programm);
     if (antwort.fehler) return antwort;
     await fs.promises.writeFile(wahl.filePath, antwort.wert);
-    const fertig = await frage('exportFertig');
+    const fertig = await frage('exportFertig', programm);
     return fertig.fehler ? fertig : { wert: wahl.filePath };
+  });
+
+  bediene('forge', async (aktion, ids, starten) => {
+    if (aktion === 'stand') return { wert: forgeStand(forgeOrdner()) };
+    if (aktion === 'waehlen') {
+      const wahl = await dialog.showOpenDialog(fenster, { title: tr('Forge-Ordner auswählen (dort liegt forge.exe)'), properties: ['openDirectory'] });
+      if (wahl.canceled) return { wert: null };
+      const [ordner] = wahl.filePaths;
+      if (!forge.istForge(ordner)) return { fehler: tr('In diesem Ordner liegt kein Forge. Gesucht ist der Ordner mit forge.exe und dem Unterordner res.') };
+      merke({ forge: ordner });
+      return { wert: forgeStand(ordner) };
+    }
+    const ordner = forgeOrdner();
+    if (!ordner) return { fehler: tr('Forge wurde nicht gefunden.') };
+    try {
+      if (aktion === 'starten') {
+        forge.starte(ordner, ids === 'adventure' ? 'adventure' : 'forge');
+        return { wert: true };
+      }
+      if (aktion !== 'decks') return { fehler: tr('Nicht erlaubt.') };
+      const antwort = await frage('forgeDecks', Array.isArray(ids) ? ids.map(String) : null);
+      if (antwort.fehler) return antwort;
+      const ziel = forge.deckordner(ordner);
+      const editionen = forgeEditionen(ordner);
+      const decks = antwort.wert.map((d) => ({ name: d.name, ...forge.schreibeDeck(ziel, d, editionen, dateiname) }));
+      const lief = Boolean(starten) && (await forge.laeuft());
+      if (starten && !lief) forge.starte(ordner);
+      return { wert: { decks, lief, gestartet: Boolean(starten) && !lief } };
+    } catch (f) {
+      return { fehler: tr`Forge konnte nicht angesprochen werden: ${f.message}` };
+    }
   });
 
   bediene('kopieren', (text) => {

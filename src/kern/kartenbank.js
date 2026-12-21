@@ -21,6 +21,7 @@ class Kartenbank {
 
   leeren() {
     this.stand = null;
+    this.quelle = null;
     this.karten = [];
     this.tags = [];
     this.sets = {};
@@ -41,6 +42,7 @@ class Kartenbank {
     if (!roh || !druckDatei) return false;
     this.leeren();
     this.stand = roh.stand;
+    this.quelle = roh.quelle ?? null;
     this.tags = roh.tags;
     this.karten = roh.karten;
     for (const k of this.karten) {

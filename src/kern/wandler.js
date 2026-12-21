@@ -11,6 +11,7 @@ const { pipeline } = require('node:stream/promises');
 const { parentPort, workerData, isMainThread } = require('node:worker_threads');
 const { hole } = require('./netz.js');
 const { ergaenzeDeutsch } = require('./deutsch.js');
+const { ergaenzeTokens } = require('./tokens.js');
 const { schreibeJson } = require('./speicher.js');
 const { LEGAL_BIT } = require('./formate.js');
 const { istKommandeur } = require('./kommandeur.js');
@@ -80,7 +81,8 @@ function baueKarte(k, oracle) {
   return karte;
 }
 
-async function wandle(defaultStrom, tagStrom, ordner, melde = () => {}) {
+/** quelle: Zeitpunkt, zu dem Scryfall die geladenen Daten erstellt hat; so lässt sich später sehen, ob es neuere gibt. */
+async function wandle(defaultStrom, tagStrom, ordner, melde = () => {}, quelle = null) {
   const karten = new Map();
   const drucke = [];
   const sets = {};
@@ -133,7 +135,7 @@ async function wandle(defaultStrom, tagStrom, ordner, melde = () => {}) {
   const liste = [...karten.values()].map((e) => ({ ...e.karte, eur: marktpreis(e.preise), seit: e.seit, papier: e.papier, tags: tagsJeKarte.get(e.karte.id) ?? [] }));
   if (liste.length < 20000) throw new Error(tr('Die Kartendaten sind unvollständig angekommen. Der alte Stand bleibt erhalten.'));
   schreibeJson(path.join(ordner, 'drucke.json'), { sets, drucke });
-  schreibeJson(path.join(ordner, 'karten.json'), { version: VERSION, stand: new Date().toISOString(), tags: tagListe, karten: liste });
+  schreibeJson(path.join(ordner, 'karten.json'), { version: VERSION, stand: new Date().toISOString(), quelle, tags: tagListe, karten: liste });
   return { karten: liste.length, drucke: drucke.length };
 }
 
@@ -157,9 +159,10 @@ async function ladeUndWandle(ordner, melde) {
       await pipeline(Readable.fromWeb(antwort.body), fs.createWriteStream(dateien[typ]));
     }
     const entpackt = (d) => fs.createReadStream(d).pipe(zlib.createGunzip());
-    const ergebnis = await wandle(entpackt(dateien.default_cards), entpackt(dateien.oracle_tags), ordner, melde);
+    const ergebnis = await wandle(entpackt(dateien.default_cards), entpackt(dateien.oracle_tags), ordner, melde, paket('default_cards').updated_at ?? null);
     melde(tr('Deutsche Kartennamen werden ergänzt …'));
     await ergaenzeDeutsch(ordner).catch(() => {}); // Nur ein Zusatz: Der Grundstock liegt der App bei.
+    await ergaenzeTokens(ordner).catch(() => {});
     return ergebnis;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });

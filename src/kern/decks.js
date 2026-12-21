@@ -2,7 +2,7 @@
 //
 // Ein Deck: { id, name, format, notiz, erstellt, geaendert, karten: [{ karte, anzahl, zone, druck?, foil? }], besitz }
 // druck/foil: gewählte Ausgabe; fehlen sie, wird das Exemplar aus der Sammlung gezeigt.
-// besitz: [{ karte, druck, foil, anzahl }] oder null. Karten, die der Nutzer mit diesem Deck besitzt und die nicht
+// besitz: [{ karte, druck, foil, anzahl, sprache?, zustand? }] oder null; Sprache und Zustand fehlen, solange sie Englisch und Near Mint sind. Karten, die der Nutzer mit diesem Deck besitzt und die nicht
 // in der Sammlungsliste stehen. Neue Karten im Deck werden nicht zu Besitz; herausgenommene wandern in die Sammlungsliste.
 // Zonen: 'kommandeur' | 'haupt' | 'side' | 'vielleicht'
 
@@ -15,6 +15,17 @@ const { darfAnfuehren, passtZusammen, istHintergrund, istPlaneswalker } = requir
 const { istStandardland } = require('../deckbau/rollen.js');
 
 const FOIL = ['normal', 'foil', 'etched'];
+const ZUSTAENDE = ['mint', 'near_mint', 'excellent', 'good', 'light_played', 'played', 'poor'];
+/** Sprache und Zustand eines Exemplars, ohne die Grundwerte; ungültige Angaben fallen weg. */
+const merkmale = ({ sprache, zustand }) => ({
+  ...(typeof sprache === 'string' && /^[a-z]{2,4}$/.test(sprache) && sprache !== 'en' && { sprache }),
+  ...(ZUSTAENDE.includes(zustand) && zustand !== 'near_mint' && { zustand }),
+});
+/** Kennung eines Besitz-Eintrags, wie Sammlung und Oberfläche sie sehen. */
+const besitzUid = (deckId, e) => {
+  const m = merkmale(e);
+  return `deck:${deckId}:${e.druck}:${e.foil}:${m.sprache ?? 'en'}:${m.zustand ?? 'near_mint'}`;
+};
 const ZONEN = ['kommandeur', 'haupt', 'side', 'vielleicht'];
 const ZAHLWORT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 function maxKopien(karte, formatId) {
@@ -125,9 +136,10 @@ class Decks {
       const k = this.bank.karte(roh.karte);
       if (!k || roh.zone === 'vielleicht' || !Number.isInteger(roh.anzahl) || roh.anzahl < 1 || roh.anzahl > 999) continue;
       const { druck = k.druck, foil = 'normal' } = this.mitAusgabe(roh);
-      const s = `${druck}|${foil}`;
+      const extra = merkmale(roh);
+      const s = `${druck}|${foil}|${extra.sprache ?? ''}|${extra.zustand ?? ''}`;
       if (m.has(s)) m.get(s).anzahl += roh.anzahl;
-      else m.set(s, { karte: k.id, druck, foil, anzahl: roh.anzahl });
+      else m.set(s, { karte: k.id, druck, foil, anzahl: roh.anzahl, ...extra });
     }
     return m.size ? [...m.values()] : null;
   }
@@ -148,21 +160,31 @@ class Decks {
     const deck = this.hole(id);
     const ziel = { druck: neu.druck, foil: neu.foil };
     if (this.bank.drucke.get(ziel.druck)?.karte !== alt.karte || !FOIL.includes(ziel.foil)) throw new Error(tr('Diese Ausgabe passt nicht zur Karte.'));
-    const wechsle = (liste, passt, n) => {
+    // Im Deck zählt nur die Ausgabe; der Besitz merkt sich auch Sprache und Zustand, sofern sie mitkommen.
+    const imDeck = (e) => ({ ...e, ...ziel });
+    const alsBesitz = ({ sprache, zustand, ...e }) => {
+      const vorher = merkmale({ sprache, zustand });
+      return { ...e, ...ziel, ...('sprache' in neu || 'zustand' in neu ? merkmale({ ...vorher, ...neu }) : vorher) };
+    };
+    const wechsle = (liste, passt, n, setze) => {
       let offen = n;
       const neueListe = liste.flatMap((e) => {
         const m = passt(e) ? Math.min(offen, e.anzahl) : 0;
         if (!m) return [e];
         offen -= m;
-        return m === e.anzahl ? [{ ...e, ...ziel }] : [{ ...e, anzahl: e.anzahl - m }, { ...e, ...ziel, anzahl: m }];
+        return m === e.anzahl ? [setze(e)] : [{ ...e, anzahl: e.anzahl - m }, { ...setze(e), anzahl: m }];
       });
       return [neueListe, n - offen];
     };
     const gleich = (e) => e.karte === alt.karte && (e.druck ?? alt.druck) === alt.druck && (e.foil ?? (e.druck ? 'normal' : alt.foil)) === alt.foil;
+    // Kommt alt aus dem Besitz, ist genau dieses Exemplar gemeint, also auch in Sprache und Zustand.
+    const genau = (e) => gleich(e) && (!('sprache' in alt) || besitzUid('', e) === besitzUid('', { ...alt, druck: e.druck, foil: e.foil }));
     const wunsch = Number.isInteger(neu.anzahl) && neu.anzahl > 0 ? neu.anzahl : 9999;
-    const [karten, geaendert] = wechsle(deck.karten, (e) => gleich(e) && (!zone || e.zone === zone), wunsch);
+    // Nur Sprache oder Zustand geändert: Die Liste des Decks bleibt, wie sie ist.
+    const gleicheAusgabe = ziel.druck === alt.druck && ziel.foil === alt.foil;
+    const [karten, geaendert] = gleicheAusgabe ? [deck.karten, wunsch] : wechsle(deck.karten, (e) => gleich(e) && (!zone || e.zone === zone), wunsch, imDeck);
     deck.karten = verdichte(karten);
-    if (deck.besitz) deck.besitz = this.alsBesitz(wechsle(deck.besitz, gleich, zone ? geaendert : wunsch)[0]);
+    if (deck.besitz) deck.besitz = this.alsBesitz(wechsle(deck.besitz, genau, zone ? geaendert : wunsch, alsBesitz)[0]);
     deck.geaendert = new Date().toISOString();
     this.sichern();
     return deck;
@@ -170,7 +192,7 @@ class Decks {
 
   /** Alle Karten, die über Decks zur Sammlung gehören. */
   eigeneKarten() {
-    return this.liste.flatMap((d) => (d.besitz ?? []).map((e) => ({ ...e, uid: `deck:${d.id}:${e.druck}:${e.foil}`, deck: { id: d.id, name: d.name }, seit: d.erstellt })));
+    return this.liste.flatMap((d) => (d.besitz ?? []).map((e) => ({ ...e, sprache: e.sprache ?? 'en', zustand: e.zustand ?? 'near_mint', uid: besitzUid(d.id, e), deck: { id: d.id, name: d.name }, seit: d.erstellt })));
   }
 
   /**
@@ -238,4 +260,4 @@ class Decks {
   }
 }
 
-module.exports = { Decks, pruefe, maxKopien, verdichte, zonenliste, ZONEN };
+module.exports = { Decks, pruefe, maxKopien, verdichte, zonenliste, ZONEN, besitzUid };

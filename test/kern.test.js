@@ -83,7 +83,7 @@ test('Sammlung: Import, Zusammenzählen, Ändern und verlustfreier Export', asyn
   const csv = schreibeCsv(MANABOX_KOPF, [
     { Name: 'Jötun Grunt', 'Set code': 'TST', 'Set name': 'Testset', 'Collector number': '1', Foil: 'foil', Rarity: 'rare', Quantity: 2, 'ManaBox ID': '77', 'Scryfall ID': uuid(1), 'Purchase price': 0.5, Misprint: false, Altered: false, Signed: true, Condition: 'light_played', Language: 'de', Proxy: false, 'Purchase price currency': 'EUR', Added: '2024-01-01T00:00:00.000Z' },
   ]);
-  assert.deepEqual(await s.importiere(csv, 'ersetzen'), { zeilen: 1, karten: 2, probleme: [] });
+  assert.deepEqual(await s.importiere(csv, 'ersetzen'), { zeilen: 1, karten: 2, vorhanden: 0, probleme: [], quelle: 'manabox' });
   assert.equal(s.exportiere(), csv);
   await s.importiere(csv, 'hinzu');
   assert.equal(s.eintraege.length, 1);
@@ -102,7 +102,7 @@ test('Ein unbrauchbarer Import lässt die Sammlung unverändert', async () => {
   const { bank, ordner } = await bankMit();
   const s = new Sammlung(ordner, bank);
   s.einfuegen({ druck: uuid(1), anzahl: 3 });
-  await assert.rejects(s.importiere('foo,bar\n1,2\n', 'ersetzen'), /kein ManaBox-Export/);
+  await assert.rejects(s.importiere('foo,bar\n1,2\n', 'ersetzen'), /kein Sammlungs-Export von ManaBox oder Moxfield/);
   await assert.rejects(s.importiere('Name,Scryfall ID\nUnbekannt,\n', 'ersetzen'), /keine einzige bekannte Karte/);
   assert.equal(s.bestand().get(uuid(1001)).anzahl, 3);
 });
@@ -172,6 +172,8 @@ test('Interne Adressen: keine Ausbrüche aus dem Ordner, nur bekannte Bildquelle
   for (const boese of ['karte://bild/grid/front/../../x', 'karte://bild/riesig/front/' + uuid(1), 'karte://symbol/../x', 'karte://anders/x']) assert.equal(bildQuelle(boese), null, boese);
   assert.equal(erlaubterLink('https://www.cardmarket.com/de/Magic'), true);
   assert.equal(erlaubterLink('https://www.cardmarket.com.boese.example/'), false);
+  assert.equal(erlaubterLink('https://github.com/Card-Forge/forge/releases/latest'), true);
+  assert.equal(erlaubterLink('https://github.com/Card-Forge/anderes'), false);
   assert.equal(erlaubterLink('file:///c:/windows'), false);
 });
 
@@ -271,6 +273,31 @@ test('Edition und Foil ändern: ganze Einträge, einzelne Exemplare, Zusammenleg
   assert.throws(() => s.aendere(zwei, { ...neu, druck: uuid(1) }), /passt nicht/);
 });
 
+test('Sprache und Zustand: auch für Karten, die über ein Deck zur Sammlung gehören', async () => {
+  const { bank, ordner } = await bankMit(ZWEI_DRUCKE);
+  const d = new Decks(ordner, bank);
+  const s = new Sammlung(ordner, bank, () => d.eigeneKarten());
+  const karten = [{ karte: uuid(1020), anzahl: 3, zone: 'haupt', druck: uuid(20) }];
+  const deck = d.speichern({ name: 'x', format: 'modern', karten, besitz: karten });
+  const [eins] = d.eigeneKarten();
+  assert.deepEqual([eins.sprache, eins.zustand, eins.anzahl], ['en', 'near_mint', 3]);
+  d.setzeAusgabe(deck.id, eins, { druck: uuid(20), foil: 'normal', sprache: 'de', zustand: 'excellent', anzahl: 1 });
+  const stand = () => d.eigeneKarten().map((e) => [e.anzahl, e.sprache, e.zustand]).sort();
+  assert.deepEqual(stand(), [[1, 'de', 'excellent'], [2, 'en', 'near_mint']]);
+  assert.deepEqual(d.hole(deck.id).karten, karten, 'das Deck selbst bleibt gleich');
+  // Das deutsche Exemplar zurück auf Englisch: wieder ein Eintrag mit 3.
+  const deutsch = d.eigeneKarten().find((e) => e.sprache === 'de');
+  d.setzeAusgabe(deck.id, deutsch, { druck: uuid(20), foil: 'normal', sprache: 'en', zustand: 'near_mint' });
+  assert.deepEqual(stand(), [[3, 'en', 'near_mint']]);
+  assert.deepEqual(d.hole(deck.id).besitz, [{ karte: uuid(1020), druck: uuid(20), foil: 'normal', anzahl: 3 }]);
+  // Aus dem Deck genommen, behält das Exemplar Sprache und Zustand in der Sammlung.
+  d.setzeAusgabe(deck.id, d.eigeneKarten()[0], { druck: uuid(20), foil: 'normal', sprache: 'ja', zustand: 'played', anzahl: 1 });
+  d.speichern({ id: deck.id, name: 'x', format: 'modern', karten: [{ ...karten[0], anzahl: 2 }] });
+  d.gibHerausgenommeneFrei((k) => s.uebernimm(k));
+  assert.equal(s.bestand().get(uuid(1020)).anzahl, 3);
+  assert.deepEqual(s.eintraege.map((e) => [e.anzahl, e.sprache, e.zustand]), [[1, 'ja', 'played']]);
+});
+
 test('Edition im Deck wechseln nimmt das eigene Exemplar mit; Text behält Set, Nummer und Foil', async () => {
   const { bank, ordner } = await bankMit(ZWEI_DRUCKE);
   const d = new Decks(ordner, bank);
@@ -282,6 +309,52 @@ test('Edition im Deck wechseln nimmt das eigene Exemplar mit; Text behält Set, 
   const text = alsText(deck, bank, { mitDruck: true });
   assert.equal(text, 'Deck\n1 Zweifach (ALT) 7a *E*\n\nSideboard\n1 Zweifach\n');
   assert.deepEqual(leseText(text, bank).karten, deck.karten);
+});
+
+test('Moxfield: Sammlung lesen und schreiben, eigener Abgleich neben ManaBox', async () => {
+  const { bank, ordner } = await bankMit(ZWEI_DRUCKE);
+  const s = new Sammlung(ordner, bank);
+  await s.importiere(`Name,Scryfall ID,Quantity\nForest,${uuid(2)},2`, 'ersetzen');
+  const moxfield = '\ufeff"Count","Tradelist Count","Name","Edition","Condition","Language","Foil","Tags","Last Modified","Collector Number","Alter","Proxy","Purchase Price"\n'
+    + '"2","0","Zweifach","alt","LP","German","etched","","2024-05-01 10:00:00.000000","7a","TRUE","False","1.25"\n'
+    + '"1","0","Zweifach","tst","Near Mint","English","","","","20","","","",\n';
+  const r = await s.importiere(moxfield, 'hinzu');
+  assert.deepEqual([r.quelle, r.karten, r.probleme], ['moxfield', 3, []]);
+  const e = s.eintraege.find((x) => x.druck === uuid(21));
+  assert.deepEqual([e.anzahl, e.foil, e.zustand, e.sprache, e.altered, e.proxy, e.kaufpreis, e.hinzugefuegt], [2, 'etched', 'excellent', 'de', true, false, 1.25, '2024-05-01T10:00:00.000Z']);
+  // Für ManaBox ist alles aus Moxfield neu, für Moxfield nur der Wald aus ManaBox.
+  assert.deepEqual(s.neueEintraege().map((x) => x.anzahl).sort(), [1, 2]);
+  assert.deepEqual(s.neueEintraege('moxfield').map((x) => [x.druck, x.anzahl]), [[uuid(2), 2]]);
+  const aus = liesCsv(s.exportiere(false, 'moxfield'));
+  assert.deepEqual(Object.keys(aus[0]), ['Count', 'Name', 'Edition', 'Condition', 'Language', 'Foil', 'Collector Number', 'Alter', 'Playtest Card', 'Purchase Price']);
+  assert.deepEqual(aus.find((z) => z.Edition === 'alt'), { Count: '2', Name: 'Zweifach', Edition: 'alt', Condition: 'Lightly Played', Language: 'de', Foil: 'etched', 'Collector Number': '7a', Alter: 'TRUE', 'Playtest Card': 'FALSE', 'Purchase Price': '1.25' });
+  // Wieder eingelesen ergibt sich derselbe Bestand.
+  const zweite = new Sammlung(fs.mkdtempSync(path.join(os.tmpdir(), 'mx-')), bank);
+  await zweite.importiere(s.exportiere(false, 'moxfield'), 'ersetzen');
+  assert.deepEqual(zweite.eintraege.map((x) => [x.druck, x.anzahl, x.foil, x.zustand, x.sprache]).sort(), s.eintraege.map((x) => [x.druck, x.anzahl, x.foil, x.zustand, x.sprache]).sort());
+  s.merkeAbgleich('moxfield');
+  assert.equal(new Sammlung(ordner, bank).neueEintraege('moxfield').length, 0);
+  assert.throws(() => s.exportiere(false, 'archidekt'), /Unbekanntes Programm/);
+});
+
+test('Import mit Abgleich: nur was über den Bestand hinausgeht, Vorschau vorher', async () => {
+  const { bank, ordner } = await bankMit(ZWEI_DRUCKE);
+  const s = new Sammlung(ordner, bank, () => [{ druck: uuid(21), foil: 'normal', anzahl: 1 }]); // eine Karte steckt in einem Deck
+  s.einfuegen({ druck: uuid(20), anzahl: 2 });
+  s.einfuegen({ druck: uuid(20), anzahl: 1, foil: 'foil' });
+  const datei = '"Count","Name","Edition","Condition","Language","Foil","Collector Number"\n'
+    + '"3","Zweifach","tst","LP","German","","20"\n"1","Zweifach","tst","NM","English","foil","20"\n"2","Zweifach","alt","NM","English","","7a"\n';
+  const gelesen = await s.lies(datei);
+  assert.deepEqual(s.vorschau(gelesen), { quelle: 'moxfield', zeilen: 3, karten: 6, vorhanden: 4, neu: 2, probleme: 0, sammlung: 3 });
+  assert.equal(s.eintraege.length, 2, 'die Vorschau ändert nichts');
+  const r = s.uebernimmImport(gelesen, 'abgleich');
+  assert.deepEqual([r.karten, r.vorhanden], [2, 4]);
+  const zaehle = (druck, foil) => s.eintraege.filter((e) => e.druck === druck && e.foil === foil).reduce((n, e) => n + e.anzahl, 0);
+  assert.deepEqual([zaehle(uuid(20), 'normal'), zaehle(uuid(20), 'foil'), zaehle(uuid(21), 'normal')], [3, 1, 1]);
+  // Dieselbe Datei noch einmal: nichts Neues, und Moxfield gilt danach als abgeglichen.
+  assert.equal((await s.importiere(datei, 'abgleich')).karten, 0);
+  assert.equal(s.neueEintraege('moxfield').length, 1, 'nur die eigenen 2 normalen von vorher kennt Moxfield noch nicht ganz');
+  await assert.rejects(s.importiere(datei, 'irgendwas'), /Unbekannte Import-Art/);
 });
 
 test('ManaBox-Abgleich: nur neue Karten werden exportiert', async () => {
