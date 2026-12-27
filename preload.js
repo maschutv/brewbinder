@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('mtg', {
   deckdateienOeffnen: () => rufe('deckdateien-oeffnen'),
   deckExportieren: (id) => rufe('deck-exportieren', id),
   decksExportieren: () => rufe('decks-exportieren'),
+  drucken: (ziel, papier, titel) => rufe('drucken', ziel, papier, titel),
   programm: () => rufe('programm'),
   forge: (aktion, ...args) => rufe('forge', aktion, ...args),
   sprache: () => rufe('sprache'),

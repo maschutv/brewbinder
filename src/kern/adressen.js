@@ -4,7 +4,7 @@
 const path = require('node:path');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const GROESSEN = new Set(['thumb', 'grid', 'display', 'art']);
+const GROESSEN = { thumb: 'webp', grid: 'webp', display: 'webp', art: 'webp', large: 'jpg' }; // large nur zum Drucken: JPG wandert unverändert ins PDF.
 
 /** app://ui/… → { datei, typ } innerhalb von `wurzel`, sonst null. */
 function oberflaechenDatei(wurzel, adresse) {
@@ -41,8 +41,9 @@ function bildQuelle(adresse) {
     return { quelle: `https://svgs.scryfall.io/card-symbols/${teile[0]}.svg`, ablage: path.join('symbole', `${teile[0]}.svg`), typ: 'image/svg+xml' };
   }
   const [groesse, seite, id] = teile;
-  if (url.host !== 'bild' || teile.length !== 3 || !GROESSEN.has(groesse) || !['front', 'back'].includes(seite) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
-  return { quelle: `https://cards.scryfall.io/${groesse}/${seite}/${id[0]}/${id[1]}/${id}.webp`, ablage: path.join(groesse, seite, id.slice(0, 2), `${id}.webp`), typ: 'image/webp' };
+  if (url.host !== 'bild' || teile.length !== 3 || !Object.hasOwn(GROESSEN, groesse) || !['front', 'back'].includes(seite) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
+  const endung = GROESSEN[groesse];
+  return { quelle: `https://cards.scryfall.io/${groesse}/${seite}/${id[0]}/${id[1]}/${id}.${endung}`, ablage: path.join(groesse, seite, id.slice(0, 2), `${id}.${endung}`), typ: endung === 'jpg' ? 'image/jpeg' : 'image/webp' };
 }
 
 /** Links, die im Standardbrowser geöffnet werden dürfen. */

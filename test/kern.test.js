@@ -168,6 +168,7 @@ test('Interne Adressen: keine Ausbrüche aus dem Ordner, nur bekannte Bildquelle
     assert.ok(r === null || r.datei.startsWith(w + path.sep), boese);
   }
   assert.equal(bildQuelle(`karte://bild/grid/front/${uuid(1)}`).quelle, `https://cards.scryfall.io/grid/front/0/0/${uuid(1)}.webp`);
+  assert.equal(bildQuelle(`karte://bild/large/back/${uuid(1)}`).quelle, `https://cards.scryfall.io/large/back/0/0/${uuid(1)}.jpg`);
   assert.equal(bildQuelle('karte://symbol/WU').quelle, 'https://svgs.scryfall.io/card-symbols/WU.svg');
   for (const boese of ['karte://bild/grid/front/../../x', 'karte://bild/riesig/front/' + uuid(1), 'karte://symbol/../x', 'karte://anders/x']) assert.equal(bildQuelle(boese), null, boese);
   assert.equal(erlaubterLink('https://www.cardmarket.com/de/Magic'), true);

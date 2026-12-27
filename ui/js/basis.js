@@ -96,7 +96,7 @@ mtg.beiFortschritt((text) => {
 export function warteAnzeige(text) {
   const zeile = h('p', {}, text);
   fortschrittZiel = zeile;
-  return h('div', { class: 'warten', role: 'status' }, h('div', { class: 'kreisel' }), zeile);
+  return h('div', { class: 'warten', role: 'status' }, h('div', { class: 'mischt', 'aria-hidden': 'true' }, Array.from({ length: 5 }, () => h('i'))), zeile);
 }
 
 /** Dialogfenster; liefert { el, zu }. Schließt mit Esc oder über den Schließen-Knopf. */
@@ -123,8 +123,22 @@ export function bestaetige(titel, inhalt, knopf, art = 'gefahr') {
   });
 }
 
+/** Knopf mit aufklappendem Menü. punkte: [[text, aktion, klasse?]], leere Einträge fallen weg */
+export function menue(text, punkte) {
+  const liste = h('div', { class: 'menue', popover: 'auto' }, punkte.filter(Boolean).map(([t, aktion, klasse]) => h('button', { class: klasse, onclick: () => { liste.hidePopover(); aktion(); } }, t)));
+  const knopf = h('button', { 'aria-haspopup': 'menu' }, text, h('span', { class: 'mehrpfeil', 'aria-hidden': 'true' }, '▾'));
+  knopf.popoverTargetElement = liste;
+  liste.addEventListener('beforetoggle', (e) => {
+    if (e.newState !== 'open') return;
+    const r = knopf.getBoundingClientRect();
+    const rechts = r.left > innerWidth / 2;
+    liste.style.inset = `${r.bottom + 4}px ${rechts ? `${innerWidth - r.right}px` : 'auto'} auto ${rechts ? 'auto' : `${r.left}px`}`;
+  });
+  return h('span', { class: 'menuehuelle' }, knopf, liste);
+}
+
 /** Zeigt beim Überfahren eines Elements das Kartenbild neben dem Mauszeiger. */
-export function mitVorschau(el, druck) {
+export function mitVorschau(el, druck, seite = 'front') {
   const bild = document.getElementById('vorschau');
   const folge = (e) => {
     const b = 300;
@@ -133,17 +147,17 @@ export function mitVorschau(el, druck) {
     bild.style.top = `${Math.max(8, Math.min(innerHeight - hoehe - 8, e.clientY - hoehe / 2))}px`;
   };
   el.addEventListener('mouseenter', (e) => {
-    bild.src = bildAdresse(druck, 'display');
+    bild.src = bildAdresse(druck, 'display', seite);
     folge(e);
-    bild.hidden = false;
+    bild.showPopover(); // Als Popover liegt das Bild auch über offenen Dialogen.
   });
   el.addEventListener('mousemove', folge);
-  el.addEventListener('mouseleave', () => (bild.hidden = true));
+  el.addEventListener('mouseleave', verbergeVorschau);
   return el;
 }
 
 export function verbergeVorschau() {
-  document.getElementById('vorschau').hidden = true;
+  document.getElementById('vorschau').hidePopover();
 }
 
 /** Wartet mit der Ausführung, bis kurz nichts mehr getippt wurde. */

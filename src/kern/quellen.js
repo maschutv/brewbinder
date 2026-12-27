@@ -46,6 +46,16 @@ class Quellen {
         themen: (d.panels?.taglinks ?? []).slice(0, 14).map((t) => ({ slug: t.slug, name: t.value, decks: t.count })),
       };
     });
+    return this.statistikAus(roh);
+  }
+
+  /** Die Statistik, falls sie schon einmal geladen wurde; undefined, wenn nicht oder vor über zwei Monaten. */
+  edhrecGemerkt(kommandeure) {
+    const roh = this.speicher.gemerkt(`edhrec:2:${kommandeure.map((k) => slug(k.name)).sort().join('-')}`, 60 * TAG);
+    return roh === undefined ? undefined : this.statistikAus(roh);
+  }
+
+  statistikAus(roh) {
     if (roh.leer) return null;
     const karten = new Map();
     for (const [name, [anteil, synergie]] of Object.entries(roh.karten)) {

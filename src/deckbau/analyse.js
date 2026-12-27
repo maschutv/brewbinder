@@ -42,6 +42,8 @@ function analysiere({ haupt, kommandeure, groesse, kombos = null, mitSimulation 
   };
 }
 
+const FRUEHE_KOMBO = 6; // Bis zu so viel Mana gilt eine Zwei-Karten-Kombo als früh im Spiel möglich.
+
 /** Unterste mögliche Einstufung nach den offiziellen Bracket-Merkmalen. */
 function bracket(haupt, gameChanger, kombos) {
   const gruende = [];
@@ -57,10 +59,10 @@ function bracket(haupt, gameChanger, kombos) {
   const extra = haupt.filter(([k]) => k.tags.includes('extra-turn')).length;
   if (extra > 2) heb(4, tr`${extra} Karten mit zusätzlichen Zügen`);
   const zweier = (kombos?.drin ?? []).filter(istZweierKombo);
-  if (zweier.length) heb(zweier.some((v) => v.mana <= 6) ? 4 : 3, `${zweier.length} ${zweier.length === 1 ? tr('Two-Card-Combo') : tr('Two-Card-Combos')}`);
+  if (zweier.length) heb(zweier.some((v) => v.mana <= FRUEHE_KOMBO) ? 4 : 3, `${zweier.length} ${zweier.length === 1 ? tr('Two-Card-Combo') : tr('Two-Card-Combos')}`);
   return { stufe: b, gruende };
 }
 
 const istZweierKombo = (v) => v.ids.length === 2 && !v.weitere.length && v.ergebnis.some((e) => /infinite|win the game|exile your library|each opponent loses/i.test(e));
 
-module.exports = { analysiere, istZweierKombo, art };
+module.exports = { analysiere, istZweierKombo, FRUEHE_KOMBO, art };

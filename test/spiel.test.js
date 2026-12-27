@@ -39,6 +39,7 @@ test('Tokens: aus dem Kartentext, dazu immer die gängigen Artefakt-Tokens', () 
   assert.deepEqual(t.filter((x) => x.deck).map((x) => [x.name, x.sta, x.farben, x.text]).slice(0, 1), [['Goblin', '1', 'R', 'haste']]);
   assert.deepEqual(t.filter((x) => x.deck).map((x) => x.name), ['Goblin', 'Treasure']);
   assert.ok(t.some((x) => x.name === 'Clue' && !x.deck));
+  assert.deepEqual(t.find((x) => x.name === 'Goblin').durch, ['A', 'B']);
 });
 
 const quelle = (uid, wahl, zusatz = {}) => ({ uid, wahl, farben: [...new Set(wahl.join(''))].join(''), menge: wahl[0].length, ...zusatz });

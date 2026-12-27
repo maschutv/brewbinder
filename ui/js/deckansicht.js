@@ -6,6 +6,7 @@ import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
 import { zeigeDetail } from './detail.js';
 import { oeffneAusgabewechsel } from './druckwahl.js';
 import { kartenwahl } from './kartenwahl.js';
+import { zeigeDruck } from './drucken.js';
 
 const summe = (l) => l.reduce((s, k) => s + k.anzahl, 0);
 let darstellung = 'liste';
@@ -26,15 +27,39 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
   let komboFehler = null;
   let simulation = deck.analyse;
 
-  const uebernimm = async (karten) => {
+  // Jede Änderung merkt sich den Stand davor. Rückgängig machen ist selbst eine Änderung und füllt den anderen Stapel.
+  const davor = [];
+  const danach = [];
+  const uebernimm = async (karten, { nach = davor } = {}) => {
     verbergeVorschau();
+    const alt = deckEintraege(deck.karten);
     const neu = await versuche(() => beiAenderung({ ...deck, karten: deckEintraege(karten) }));
     if (!neu) return false;
+    nach.push(alt);
+    if (nach.length > 100) nach.shift();
+    if (nach === davor && !springt) danach.length = 0;
     deck = neu;
     simulation = neu.analyse;
     zeichne();
     ladeKombosBald();
     return true;
+  };
+  let springt = false;
+  const springe = async (von, nach) => {
+    if (springt || !von.length) return;
+    springt = true;
+    const stand = von.pop();
+    if (!(await uebernimm(stand, { nach }))) von.push(stand);
+    springt = false;
+    zeichneLinks();
+  };
+  const taste = (e) => {
+    if (!huelle.isConnected) return document.removeEventListener('keydown', taste);
+    const z = e.key.toLowerCase();
+    if (!e.ctrlKey || e.altKey || !['z', 'y'].includes(z) || document.querySelector('dialog[open]') || e.target.closest('input:not([type="checkbox"]), textarea')) return;
+    e.preventDefault();
+    if (z === 'y' || e.shiftKey) springe(danach, davor);
+    else springe(davor, danach);
   };
   const aendere = async (k, d) => {
     if (k.zone === 'kommandeur' && k.anzahl + d < 1 && !(await bestaetige(tr('Commander entfernen?'), tr`${k.name} wird aus diesem Deck entfernt. Deine Sammlung bleibt unverändert.`, tr('Entfernen')))) return false;
@@ -75,6 +100,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       const r = await versuche(() => mtg.dienst('deckAusgabe', deck.id, { karte: k.karte, druck: k.druck, foil: k.foil, zone: k.zone }, neu));
       if (!r) return false;
       deck = r;
+      davor.length = danach.length = 0; // Die neue Ausgabe steht auch in der Sammlung, das lässt sich hier nicht zurückdrehen.
       zeichne();
       if (deck.eigen) await zustand.ladeSammlung();
       return true;
@@ -137,7 +163,26 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       h('p', { role: 'status' }, h('strong', {}, n > groesse && !zuViel ? mehrzahl(n, tr('Karte'), tr('Karten')) : tr`${n} von ${groesse} Karten`),
         fehlen > 0 && h('span', { class: 'warn' }, fehlen === 1 ? tr('Es fehlt noch 1 Karte') : tr`Es fehlen noch ${fehlen} Karten`), zuViel > 0 && h('span', { class: 'warn' }, zuViel === 1 ? tr('1 Karte zu viel') : tr`${zuViel} Karten zu viel`),
         neben.map(([m, t]) => h('span', { class: 'leise' }, `${t}: ${m}`))),
-      h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Darstellung') }, [['liste', tr('Liste')], ['bilder', tr('Bilder')]].map(([w, t]) => h('button', { 'aria-pressed': String(darstellung === w), onclick: () => { darstellung = w; zeichneLinks(); } }, t))));
+      h('div', { class: 'zaehlknoepfe' },
+        h('div', { class: 'umschalter' }, h('button', { disabled: !davor.length || springt, title: tr('Rückgängig (Strg+Z)'), 'aria-label': tr('Rückgängig'), onclick: () => springe(davor, danach) }, '↶'), h('button', { disabled: !danach.length || springt, title: tr('Wiederholen (Strg+Y)'), 'aria-label': tr('Wiederholen'), onclick: () => springe(danach, davor) }, '↷')),
+        h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Darstellung') }, [['liste', tr('Liste')], ['bilder', tr('Bilder')]].map(([w, t]) => h('button', { 'aria-pressed': String(darstellung === w), onclick: () => { darstellung = w; zeichneLinks(); } }, t)))));
+  };
+
+  // Was man außer dem Deck noch auf dem Tisch braucht. Bei vielen Tokens stehen erst die da, die am meisten Karten erzeugen.
+  let alleTokens = false;
+  const tokenleiste = () => {
+    if (!deck.tokens.length) return '';
+    const viele = deck.tokens.length > 7 && !alleTokens;
+    return h('div', { class: 'tokenleiste' },
+      h('h3', {}, tr('Diese Tokens brauchst du'), h('span', {}, deck.tokens.length), h('button', { class: 'link', onclick: () => zeigeDruck({ titel: deck.name, karten: deck.karten, tokens: deck.tokens, start: 'tokens' }) }, tr('Tokens drucken'))),
+      h('div', {}, (viele ? deck.tokens.slice(0, 6) : deck.tokens).map((t) => {
+        const chip = h('span', { class: 'tokenchip' }, t.druck && kartenbild(t.druck, '', { groesse: 'art', seite: t.rueckseite ? 'back' : 'front' }),
+          h('span', {}, h('strong', {}, t.sta === null ? t.name : `${t.name} ${t.sta}/${t.wid}`), h('small', { title: t.durch.join(', ') }, t.durch.join(', '))));
+        return t.druck ? mitVorschau(chip, t.druck, t.rueckseite ? 'back' : 'front') : chip;
+      }), viele && h('button', { onclick: () => {
+        alleTokens = true;
+        zeichneLinks();
+      } }, tr`${deck.tokens.length - 6} weitere`)));
   };
 
   const inhaltLinks = h('div');
@@ -158,6 +203,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
         await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.name}`).join('\n'));
         melde(tr('Einkaufsliste kopiert. Du kannst sie bei Cardmarket als Wunschliste einfügen.'), 'gut');
       }) }, tr('Einkaufsliste kopieren')))),
+      tokenleiste(),
       block('Commander', zone('kommandeur')) || (zustand.format(deck.format).kommandeur && h('div', { class: 'block' }, h('h3', {}, 'Commander'),
         h('div', { class: 'ohnecommander' }, h('p', {}, tr('Dieses Deck hat noch keinen Commander.')), h('button', { class: 'haupt', onclick: waehleCommander }, tr('Commander wählen'))))),
       ...GRUPPEN.map(([, t]) => t).concat(tr('Weitere')).map((t) => block(t, nachGruppe.get(t) ?? [])).filter(Boolean),
@@ -324,6 +370,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     zeichneRechtsRuhig();
   }
 
+  document.addEventListener('keydown', taste);
   links.append(inhaltLinks);
   huelle.append(links, rechts);
   zeichne();

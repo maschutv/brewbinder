@@ -1,11 +1,13 @@
 // Ansichten „Decks“ (Übersicht) und einzelnes Deck.
 
 import { tr } from './sprache.js';
-import { mtg, h, setze, bildAdresse, farbpunkte, auswahl, dialog, bestaetige, melde, versuche, verzoegert, mehrzahl } from './basis.js';
+import { mtg, h, setze, bildAdresse, farbpunkte, auswahl, dialog, bestaetige, melde, versuche, verzoegert, mehrzahl, menue } from './basis.js';
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
 import { kopfleiste } from './kopfleiste.js';
 import { inForge, forgeDialog } from './forge.js';
+import { zeigeDruck } from './drucken.js';
+import { stimmung } from './stimmung.js';
 
 const formatWahl = (wert, beiWechsel) => auswahl(zustand.status.formate.map((f) => [f.id, f.name + (f.arena ? ' (Arena)' : '')]), wert, beiWechsel, 'Format');
 
@@ -15,7 +17,7 @@ export async function zeigeDecks(ziel) {
   const deckKachel = (d) => h('button', { class: 'deckkarte', onclick: () => zustand.gehe('deck', d.id) },
     h('span', { class: 'kunst' }, d.bild && h('img', { src: bildAdresse(d.bild, 'art'), alt: '', loading: 'lazy' })),
     h('span', { class: 'text' }, h('strong', {}, d.name), h('span', {}, `${zustand.format(d.format).name} · ${mehrzahl(d.anzahl, tr('Karte'), tr('Karten'))}`, farbpunkte(d.ident)),
-      h('span', { class: d.fehler ? 'warn' : d.fehlt ? '' : 'gut' }, d.fehler ? tr('Noch nicht spielbereit') : d.fehlt ? mehrzahl(d.fehlt, tr('Karte fehlt dir'), tr('Karten fehlen dir')) : tr('Spielbereit, alles vorhanden'))));
+      h('span', { class: `stand ${d.fehler ? 'warn' : d.fehlt ? '' : 'gut'}` }, d.fehler ? tr('Noch nicht spielbereit') : d.fehlt ? mehrzahl(d.fehlt, tr('Karte fehlt dir'), tr('Karten fehlen dir')) : tr('Spielbereit, alles vorhanden'))));
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, 'Decks'), h('p', { class: 'zusammen' }, liste.length ? mehrzahl(liste.length, 'Deck', 'Decks') : tr('Noch keine Decks gespeichert'))),
       h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { title: tr('Decks an Forge übergeben, Forge oder Adventure starten'), onclick: forgeDialog }, 'Forge'), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
@@ -131,6 +133,7 @@ function exportDialog(id, entwurf) {
 export async function zeigeDeck(ziel, id) {
   const deck = await versuche(() => mtg.dienst('deck', id));
   if (!deck) return zustand.gehe('decks');
+  stimmung((deck.karten.find((k) => k.zone === 'kommandeur') ?? deck.karten.toSorted((a, b) => b.mw - a.mw)[0])?.druck ?? null);
   const kopf = { name: deck.name, format: deck.format, notiz: deck.notiz };
   const eigenFeld = h('input', { type: 'checkbox', onchange: async (e) => {
     if (await versuche(() => mtg.dienst('deckBesitz', id, e.target.checked))) await zustand.ladeSammlung();
@@ -161,12 +164,17 @@ export async function zeigeDeck(ziel, id) {
       kopf.format = w;
       if (await versuche(() => speichere(flaeche.deck()))) zeigeDeck(ziel, id);
     }), h('label', { class: 'haken', title: tr('Einschalten, wenn dir die Karten dieses Decks gehören, aber nicht in deiner Sammlungsliste stehen.') }, eigenFeld, eigenText)),
-      h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => zustand.gehe('spiel', id) }, tr('Testspiel')), h('button', { title: tr('Gegen Computergegner spielen: Brewbinder legt das Deck in Forge ab und startet es.'), onclick: () => inForge([id]) }, tr('In Forge spielen')), h('button', { onclick: () => exportDialog(id, flaeche.deck()) }, tr('Exportieren')), h('button', { class: 'gefahr', onclick: async () => {
+      h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => zustand.gehe('spiel', id) }, tr('Testspiel')), h('button', { title: tr('Gegen Computergegner spielen: Brewbinder legt das Deck in Forge ab und startet es.'), onclick: () => inForge([id]) }, tr('In Forge spielen')), h('button', { title: tr('Karten und Tokens in Originalgröße drucken oder als PDF speichern'), onclick: () => zeigeDruck({ titel: kopf.name, karten: flaeche.deck().karten, tokens: flaeche.deck().tokens }) }, tr('Drucken')), menue(tr('Mehr'), [[tr('Exportieren'), () => exportDialog(id, flaeche.deck())], [tr('Duplizieren'), async () => {
+        const neu = await versuche(() => mtg.dienst('deckSpeichern', { name: tr`${kopf.name} (Kopie)`.slice(0, 120), format: kopf.format, notiz: kopf.notiz, karten: deckEintraege(flaeche.deck().karten) }));
+        if (!neu) return;
+        melde(tr('Das ist jetzt die Kopie. Das Original bleibt, wie es ist.'), 'gut');
+        zustand.gehe('deck', neu.id);
+      }], [tr('Löschen'), async () => {
         if (!(await bestaetige(tr('Deck löschen'), deck.eigen ? tr`„${kopf.name}“ wird gelöscht. ${mehrzahl(deck.eigen, tr('Karte zählt'), tr('Karten zählen'))} danach nicht mehr zu deiner Sammlung.` : tr`„${kopf.name}“ wird gelöscht. Deine Sammlung bleibt unverändert.`, tr('Deck löschen')))) return;
         await versuche(() => mtg.dienst('deckLoeschen', id));
         if (deck.eigen) await zustand.ladeSammlung();
         zustand.gehe('decks');
-      } }, tr('Löschen')))), flaeche.suche),
+      }, 'gefahr']]))), flaeche.suche),
     flaeche.el);
   // Im Detailfenster wurde eine Ausgabe geändert, die auch dieses Deck betrifft.
   const neuZeichnen = () => {

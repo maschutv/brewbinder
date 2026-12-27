@@ -6,6 +6,8 @@ import { zustand, SELTENHEIT, FOIL, GRUPPEN, gruppe, nameAus } from './zustand.j
 import { zeigeDetail } from './detail.js';
 import { kopfleiste } from './kopfleiste.js';
 import { oeffneHinzufuegen } from './hinzufuegen.js';
+import { zeigeWirkung } from './passung.js';
+import { zeigeWertverlauf } from './wert.js';
 
 const SEITE = 120; // So viele Kacheln kommen je Schritt dazu, während man nach unten scrollt.
 const SCHUB = 300; // So viele Kacheln kommen je Bild dazu, wenn nach Kartentyp gruppiert ist.
@@ -13,6 +15,8 @@ const KEIN_FILTER = { text: '', genau: false, typ: '', seltenheit: '', set: '', 
 const filter = { ...KEIN_FILTER, farben: new Set(), ordnung: 'neu' };
 const istGefiltert = () => filter.farben.size > 0 || Object.entries(KEIN_FILTER).some(([k, w]) => filter[k] !== w);
 let nachTyp = false;
+const SELTENER = ['genau', 'seltenheit', 'set', 'format', 'foil', 'ort', 'kommandeur']; // hinter „Mehr Filter“
+let mehrOffen = localStorage.getItem('mehrfilter') === 'offen';
 
 const ORDNUNG = {
   neu: [tr('Zuletzt hinzugefügt'), (a, b) => b.seit.localeCompare(a.seit)],
@@ -58,6 +62,20 @@ function kachel(k) {
 
 export function zeigeSammlung(ziel) {
   const kopfzeile = h('p', { class: 'zusammen' });
+  const mehrFilter = h('button', { onclick: () => {
+    mehrOffen = !mehrOffen;
+    localStorage.setItem('mehrfilter', mehrOffen ? 'offen' : 'zu');
+    zeigeMehr();
+  } });
+  const weitere = h('div', { class: 'weitere' });
+  /** Was zugeklappt trotzdem wirkt, steht als Zahl am Knopf. */
+  const zeigeMehr = () => {
+    const aktiv = SELTENER.filter((f) => filter[f] !== KEIN_FILTER[f]).length;
+    weitere.hidden = !mehrOffen;
+    mehrFilter.setAttribute('aria-expanded', String(mehrOffen));
+    mehrFilter.classList.toggle('aktiv', aktiv > 0);
+    setze(mehrFilter, aktiv ? tr`Mehr Filter (${aktiv})` : tr('Mehr Filter'), h('span', { class: 'mehrpfeil', 'aria-hidden': 'true' }, mehrOffen ? '▴' : '▾'));
+  };
   const flaeche = h('div');
   const sprung = h('nav', { class: 'sprung', 'aria-label': tr('Kartentypen'), hidden: true });
   const ende = h('div', { class: 'ende' });
@@ -109,7 +127,8 @@ export function zeigeSammlung(ziel) {
   const zeichne = () => {
     liste = gefiltert();
     gezeigt = 0;
-    zuruecksetzen.disabled = !istGefiltert();
+    zuruecksetzen.hidden = !istGefiltert();
+    zeigeMehr();
     if (nachTyp && liste.length) zeichneGruppen();
     else {
       const gitter = h('div', { class: 'gitter' });
@@ -120,6 +139,7 @@ export function zeigeSammlung(ziel) {
     }
     const stueck = liste.reduce((s, k) => s + k.anzahl, 0);
     const wert = liste.reduce((s, k) => s + (k.preis ?? 0) * k.anzahl, 0);
+    treffer.hidden = !istGefiltert(); // Ohne Filter steht dasselbe schon oben.
     treffer.textContent = `${mehrzahl(stueck, tr('Karte'), tr('Karten'))}, ${euro(wert)}`;
     if (!liste.length) {
       setze(flaeche, h('div', { class: 'leer' }, h('p', {}, zustand.sammlung.length ? tr('Keine Karte passt zu diesen Filtern.') : tr('Deine Sammlung ist noch leer.')),
@@ -134,7 +154,8 @@ export function zeigeSammlung(ziel) {
   };
   const summiere = () => {
     const s = zustand.sammlung;
-    kopfzeile.textContent = tr`${zahl(s.reduce((x, k) => x + k.anzahl, 0))} Karten · ${zahl(new Set(s.map((k) => k.karte)).size)} verschiedene · Marktwert ${euro(s.reduce((x, k) => x + (k.preis ?? 0) * k.anzahl, 0))}`;
+    setze(kopfzeile, tr`${zahl(s.reduce((x, k) => x + k.anzahl, 0))} Karten · ${zahl(new Set(s.map((k) => k.karte)).size)} verschiedene · `,
+      h('button', { class: 'link', title: tr('Wertverlauf und Preisänderungen ansehen'), disabled: !s.length, onclick: zeigeWertverlauf }, tr`Marktwert ${euro(s.reduce((x, k) => x + (k.preis ?? 0) * k.anzahl, 0))}`));
   };
   const filtere = (feld) => (w) => {
     filter[feld] = w;
@@ -156,28 +177,30 @@ export function zeigeSammlung(ziel) {
   };
   const haken = (feld, text) => h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: filter[feld], onchange: (e) => filtere(feld)(e.target.checked) }), text);
 
+  setze(weitere,
+    haken('genau', tr('nur diese Farben')),
+    auswahl([['', tr('Alle Seltenheiten')], ...Object.entries(SELTENHEIT)], filter.seltenheit, filtere('seltenheit'), tr('Seltenheit')),
+    auswahl([['', tr('Alle Sets')], ...sets], filter.set, filtere('set'), 'Set'),
+    auswahl([['', tr('Alle Formate')], ...zustand.status.formate.filter((f) => f.bit).map((f) => [f.id, `Legal in ${f.name}`])], filter.format, filtere('format'), 'Format'),
+    auswahl([['', tr('Foil und Nicht-Foil')], ['glanz', tr('Nur Foil')], ['matt', tr('Nur Nicht-Foil')]], filter.foil, filtere('foil'), tr('Ausführung')),
+    zustand.sammlung.some((k) => k.deck) && auswahl([['', tr('Mit Karten in Decks')], ['liste', tr('Ohne Karten in Decks')], ['decks', tr('Nur Karten in Decks')]], filter.ort, filtere('ort'), tr('Aufbewahrung')),
+    haken('kommandeur', tr('mögliche Commander')));
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
       h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: () => exportiere() }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
     h('div', { class: 'filter' },
       h('input', { type: 'search', placeholder: tr('Name, Typ, Regeltext oder Deck'), value: filter.text, 'aria-label': tr('Sammlung durchsuchen'), oninput: verzoegert((e) => filtere('text')(e.target.value)) }),
       h('div', { class: 'farben', role: 'group', 'aria-label': tr('Farben') }, [['W', tr('Weiß')], ['U', tr('Blau')], ['B', tr('Schwarz')], ['R', tr('Rot')], ['G', tr('Grün')], ['C', tr('Farblos')]].map(([f, n]) => farbknopf(f, n))),
-      haken('genau', tr('nur diese Farben')),
       auswahl(TYPEN, filter.typ, filtere('typ'), tr('Kartentyp')),
-      auswahl([['', tr('Alle Seltenheiten')], ...Object.entries(SELTENHEIT)], filter.seltenheit, filtere('seltenheit'), tr('Seltenheit')),
-      auswahl([['', tr('Alle Sets')], ...sets], filter.set, filtere('set'), 'Set'),
-      auswahl([['', tr('Alle Formate')], ...zustand.status.formate.filter((f) => f.bit).map((f) => [f.id, `Legal in ${f.name}`])], filter.format, filtere('format'), 'Format'),
-      auswahl([['', tr('Foil und Nicht-Foil')], ['glanz', tr('Nur Foil')], ['matt', tr('Nur Nicht-Foil')]], filter.foil, filtere('foil'), tr('Ausführung')),
-      zustand.sammlung.some((k) => k.deck) && auswahl([['', tr('Mit Karten in Decks')], ['liste', tr('Ohne Karten in Decks')], ['decks', tr('Nur Karten in Decks')]], filter.ort, filtere('ort'), tr('Aufbewahrung')),
-      haken('kommandeur', tr('mögliche Commander')),
-      zuruecksetzen,
+      mehrFilter, zuruecksetzen,
       h('span', { class: 'platz' }), treffer,
       h('div', { class: 'umschalter', role: 'group', 'aria-label': tr('Gruppierung') }, [[false, tr('Alle zusammen')], [true, tr('Nach Kartentyp')]].map(([w, t]) => h('button', { 'aria-pressed': String(nachTyp === w), onclick: (e) => {
         nachTyp = w;
         for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
         neu();
       } }, t))),
-      auswahl(Object.entries(ORDNUNG).map(([k, [t]]) => [k, t]), filter.ordnung, filtere('ordnung'), tr('Sortierung')))),
+      auswahl(Object.entries(ORDNUNG).map(([k, [t]]) => [k, t]), filter.ordnung, filtere('ordnung'), tr('Sortierung')),
+      weitere)),
     sprung, flaeche, ende,
   );
   summiere();
@@ -209,6 +232,7 @@ async function oeffneImport() {
     melde(modus === 'abgleich'
       ? (r.karten ? tr`${mehrzahl(r.karten, tr('neue Karte'), tr('neue Karten'))} übernommen, ${zahl(r.vorhanden)} hattest du schon.` : tr('Nichts Neues: Alle Karten der Datei hast du schon.'))
       : tr`${zahl(r.karten)} Karten aus ${zahl(r.zeilen)} Zeilen importiert (${name}).`, 'gut');
+    zeigeWirkung(r.wirkung);
     if (r.probleme.length) dialog(tr('Nicht übernommene Zeilen'), h('div', { class: 'inhalt' }, h('ul', {}, r.probleme.map((p) => h('li', {}, p)))));
   };
   const d = dialog(tr('Sammlung importieren'), h('div', { class: 'inhalt' },

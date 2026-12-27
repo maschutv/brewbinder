@@ -251,6 +251,26 @@ function registriereAnfragen() {
     }
   });
 
+  // Gedruckt wird das Hauptfenster; die Druckregeln in app.css zeigen davon nur die Blätter mit den Karten.
+  bediene('drucken', async (ziel, papier, titel) => {
+    if (!['drucker', 'pdf'].includes(ziel) || !['A4', 'Letter'].includes(papier)) return { fehler: tr('Nicht erlaubt.') };
+    const wc = fenster.webContents;
+    if (ziel === 'drucker') {
+      const [fertig, grund] = await new Promise((r) => wc.print({ silent: false, printBackground: true, margins: { marginType: 'none' }, pageSize: papier, scaleFactor: 100 }, (...a) => r(a)));
+      if (fertig) return { wert: true };
+      return /cancel/i.test(grund) ? { wert: null } : { fehler: tr`Drucken hat nicht geklappt: ${grund}` };
+    }
+    const wahl = await dialog.showSaveDialog(fenster, { title: tr('PDF speichern'), defaultPath: `${dateiname(String(titel))}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (wahl.canceled) return { wert: null };
+    try {
+      const daten = await wc.printToPDF({ pageSize: papier, printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+      await fs.promises.writeFile(wahl.filePath, daten);
+      return { wert: wahl.filePath };
+    } catch (f) {
+      return { fehler: tr`Das PDF konnte nicht gespeichert werden: ${f.message}` };
+    }
+  });
+
   bediene('kopieren', (text) => {
     clipboard.writeText(String(text));
     return { wert: true };

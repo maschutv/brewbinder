@@ -15,15 +15,24 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 
 ## Features
 
+### Which of my decks does this card fit?
+- Click any card and see right away which of your own Commander decks it fits, even before you add it to your collection
+- Shows how many players run the card with that commander, and which card in your deck it could replace
+- The other way round: pick a card and let Brewbinder build a deck around it with the best of your commanders
+
+![Clicking a card shows which of your decks it fits](docs/images/fits-your-decks.jpg)
+
 ### Your collection
 - Every card with picture, price, edition, artwork, foil, language and condition
 - Search and filter by color, rarity, set, format and rules text, or group everything by card type
 - Card data and pictures from Scryfall, Cardmarket prices that update every day
 - Import and export for ManaBox and Moxfield. Before an import you see what you already have and what is new, so nothing is counted twice
+- Value of your collection over time, with the cards that went up or down
 
 ![Import with comparison against your collection](docs/images/import-sync.jpg)
 
 ### Deck builder
+- Shows what you can build with your cards: your commanders, ranked by how much of their usual decks you already own
 - Pick a commander and a power level, and get a 100-card deck from your own cards
 - Also builds tournament-style decks for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern
 - Suggests cards you don't own yet, with price and the card they would replace
@@ -36,6 +45,12 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 - Play against the computer with one click in [Forge](https://github.com/Card-Forge/forge), also Commander with up to 5 opponents. No Forge yet? The app shows you how to get it
 
 ![Playtest with battlefield, hand and history](docs/images/playtest.jpg)
+
+### Print proxies and tokens
+- Print a whole deck, only the missing cards, its tokens or single cards in original size (63 × 88 mm), nine per sheet on A4 or US Letter, or save a PDF. For trying things out at home, not for official tournaments
+- Every deck lists the tokens you need and the cards that make them
+
+![Printing a deck in original size](docs/images/print.jpg)
 
 ### Analysis
 - Format legality, mana curve, mana sources by color, ramp, card advantage, removal and more
@@ -55,6 +70,7 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 ![Changing language and condition of 1 of 3 copies](docs/images/edit-copy.jpg)
 
 ### And also
+- Undo, redo and duplicate decks
 - Import decks as TXT from ManaBox or Moxfield, or paste a decklist, and copy them back to Moxfield
 - Automatic updates: new versions are downloaded in the background
 
@@ -78,13 +94,16 @@ Your collection and decks stay on your PC, in the `Daten` folder next to the app
 
 Die Idee: Welche Decks kann ich mit meinen eigenen Karten bauen, ohne vorher etliche Karten auf Cardmarket zu kaufen? „Brew“ nennt man in der Magic-Szene das Basteln eigener Decks, der „Binder“ ist der Sammelordner. Also: Decks brauen direkt aus deinem Ordner.
 
-- **Deckbauer:** Commander und Spielstärke wählen und ein Deck automatisch aus der eigenen Sammlung bauen lassen, dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
+- **Passt in deine Decks:** eine Karte anklicken und sofort sehen, in welche deiner Commander-Decks sie passt und welche Karte dafür raus könnte
+- **Deckbauer:** zeigt, was du mit deinen Karten bauen kannst; Commander und Spielstärke wählen und ein Deck automatisch aus der eigenen Sammlung bauen lassen, dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
 - **Sammlung:** alle Karten mit Bild, Preis, Edition, Artwork, Foil, Sprache und Zustand; suchen, filtern und nach Kartentyp gruppieren
 - **Scryfall und Cardmarket:** Kartendaten und Bilder von Scryfall, Cardmarket-Preise, die sich täglich aktualisieren, fehlende Karten als Cardmarket-Wunschliste
 - **Import und Export:** für ManaBox und Moxfield, mit Abgleich vor dem Import, damit nichts doppelt gezählt wird
 - **Vorschläge:** Karten, die dir noch fehlen, mit Preis und der Karte, die sie ersetzen
 - **Testspiel und Forge:** Decks durchspielen wie bei Moxfield, mit Mulligan und Tokens, oder mit einem Klick in Forge gegen den Computer spielen, auch Commander mit bis zu 5 Gegnern
 - **Exemplare ändern:** Edition, Foil, Sprache und Zustand jederzeit ändern, auch nur 1 von 3 Exemplaren
+- **Drucken:** Decks, Tokens und einzelne Karten als Proxies in Originalgröße, am Drucker oder als PDF; jedes Deck zeigt die Tokens, die du brauchst
+- **Wert:** Verlauf deiner Sammlung und welche Karten teurer oder billiger geworden sind
 - **Analyse:** Legalität, Manakurve, Manaquellen, Ramp, Removal und ein Goldfish-Test mit 2.000 simulierten Spielen
 - **Combos:** findet Combos in deinen Decks, auch in importierten
 - **Updates:** lädt die App selbst im Hintergrund

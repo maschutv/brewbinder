@@ -13,12 +13,15 @@ const { darfAnfuehren, kannPartner, passtZusammen } = require('../kern/kommandeu
 const { Zwischenspeicher, hole } = require('../kern/netz.js');
 const { normal } = require('../kern/text.js');
 const { Quellen } = require('../kern/quellen.js');
-const { ROLLEN } = require('../deckbau/rollen.js');
+const { ROLLEN, istStandardland } = require('../deckbau/rollen.js');
 const { STUFEN } = require('../deckbau/commander.js');
 const { analysiere } = require('../deckbau/analyse.js');
 const { Deckbauer } = require('../deckbau/deckbauer.js');
 const { spielkarte, tokens, sucheTokens, eigenesToken } = require('../deckbau/testspiel.js');
 const { liesTokens } = require('../kern/tokens.js');
+const { Preisverlauf } = require('../kern/preisverlauf.js');
+const { Radar } = require('../deckbau/radar.js');
+const { Passung } = require('../deckbau/passung.js');
 
 const { ordner } = workerData;
 const kartenOrdner = path.join(ordner, 'Kartendaten');
@@ -31,6 +34,18 @@ const raeumeDecksAuf = () => decks.gibHerausgenommeneFrei((karten) => sammlung.u
 raeumeDecksAuf(); // Bis Version 2.8 blieben herausgenommene Karten dem Deck zugeordnet.
 const quellen = new Quellen(bank, new Zwischenspeicher(path.join(ordner, 'Zwischenspeicher')));
 const bauer = new Deckbauer({ bank, sammlung, decks, quellen });
+const radar = new Radar({ bank, sammlung, quellen, bauer });
+const passung = new Passung({ bank, decks, bauer });
+const preisverlauf = new Preisverlauf(ordner, bank, sammlung);
+/** Der Wertverlauf ist eine Zugabe: Lässt er sich nicht schreiben, läuft alles andere weiter. */
+const haltePreiseFest = () => {
+  try {
+    preisverlauf.halteFest();
+  } catch (f) {
+    console.error(f);
+  }
+};
+haltePreiseFest();
 
 let katalog = null;
 const tokenkatalog = () => (katalog ??= liesTokens(kartenOrdner).tokens);
@@ -75,6 +90,10 @@ function mitDrucken(deck) {
   })) };
 }
 
+/** Tokens und Emblems, die man zum Deck auf dem Tisch braucht, die häufigsten zuerst. */
+const decktokens = (karten) => tokens([...new Set(karten.filter((e) => e.zone !== 'vielleicht').map((e) => bank.karte(e.karte)))], tokenkatalog())
+  .filter((t) => t.deck).sort((a, b) => b.durch.length - a.durch.length || a.name.localeCompare(b.name));
+
 function deckAnsicht(deck) {
   const bestand = sammlung.bestand();
   const belegt = decks.belegt(deck.id ?? null);
@@ -96,7 +115,7 @@ function deckAnsicht(deck) {
   const zone = (z) => zonenliste(deck, z, bank);
   const haupt = zone('haupt');
   return {
-    id: deck.id ?? null, name: deck.name, format: deck.format, notiz: deck.notiz ?? '', eigen: (deck.besitz ?? []).reduce((s, e) => s + e.anzahl, 0), karten, fehler: pruefe(deck, bank),
+    id: deck.id ?? null, name: deck.name, format: deck.format, notiz: deck.notiz ?? '', eigen: (deck.besitz ?? []).reduce((s, e) => s + e.anzahl, 0), karten, tokens: decktokens(karten), fehler: pruefe(deck, bank),
     analyse: haupt.length ? analysiere({ haupt, kommandeure: zone('kommandeur').map(([k]) => k), groesse: format(deck.format).groesse }) : null,
   };
 }
@@ -145,8 +164,10 @@ const METHODEN = {
         if (m.text) melde(m.text);
         if (m.fehler) fehler(new Error(m.fehler));
         if (m.fertig) {
+          haltePreiseFest(); // Neue Karten bekommen noch den alten Preis, damit sich ein Unterschied zeigt.
           bank.laden();
           katalog = null;
+          haltePreiseFest();
           fertig(m.fertig);
         }
       });
@@ -157,6 +178,7 @@ const METHODEN = {
   },
 
   sammlung: () => sammlung.ansicht(),
+  wertverlauf: () => preisverlauf.auswertung(),
 
   karteDetail: (id) => {
     const k = bank.karte(id);
@@ -190,11 +212,18 @@ const METHODEN = {
     wartenderImport = await sammlung.lies(String(text));
     return sammlung.vorschau(wartenderImport);
   },
-  importCsv: (modus) => {
+  importCsv: async (modus) => {
     if (!wartenderImport) throw new Error(tr('Bitte wähle die Datei noch einmal aus.'));
     const gelesen = wartenderImport;
     wartenderImport = null;
-    return sammlung.uebernimmImport(gelesen, modus);
+    const vorher = await radar.stichprobe();
+    const ergebnis = sammlung.uebernimmImport(gelesen, modus);
+    const nachher = await radar.stichprobe();
+    const bestand = sammlung.bestand();
+    // Nur wer schon vorher verglichen war, hat einen Unterschied zu zeigen; beim allerersten Import gibt es keinen.
+    const decksDazu = [...nachher.punkte].map(([k, p]) => ({ ...kartenAnsicht(k, bestand), vorher: vorher.punkte.get(k) ?? 0, nachher: p })).filter((e) => vorher.alle.has(bank.karte(e.karte)) && e.nachher - e.vorher >= 0.005)
+      .sort((a, b) => b.nachher - b.vorher - a.nachher + a.vorher).slice(0, 3);
+    return { ...ergebnis, wirkung: { decks: decksDazu, kommandeure: vorher.alle.size ? [...nachher.alle].filter((k) => !vorher.alle.has(k)).map((k) => kartenAnsicht(k, bestand)) : [] } };
   },
   exportStand: (programm = 'manabox') => ({ alle: sammlung.eintraege.reduce((s, e) => s + e.anzahl, 0), neu: sammlung.neueEintraege(programm).reduce((s, e) => s + e.anzahl, 0), decks: decks.liste.length }),
   exportCsv: (nurNeue = false, programm = 'manabox') => sammlung.exportiere(nurNeue, programm),
@@ -313,6 +342,38 @@ const METHODEN = {
     }
   },
   baueCommander: async (o) => bauErgebnis(await bauer.baueCommander(o, melde)),
+  /** Eigene Commander, sortiert danach, wie viel von ihren üblichen Decks schon in der Sammlung steckt. */
+  radar: async (o = {}) => {
+    brauchtBank();
+    const { liste, alle, offen } = await radar.rangliste(o, melde);
+    const bestand = sammlung.bestand();
+    return { alle, offen, liste: liste.map((e) => ({ ...kartenAnsicht(e.karte, bestand), punkte: e.punkte, kern: e.kern, fehlt: e.fehlt.map((k) => ({ name: k.name, preis: k.eur })) })) };
+  },
+  /**
+   * In welche der eigenen Commander-Decks passt eine Karte? decks: Zahl der verglichenen Decks
+   * id = null: nur im Hintergrund vorbereiten, damit die erste Antwort schnell kommt
+   */
+  passtInDecks: async (id = null) => {
+    brauchtBank();
+    const anzahl = passung.vergleichbar().length;
+    if (!id) {
+      passung.bereite();
+      return { decks: anzahl, liste: [] };
+    }
+    if (istStandardland(bank.karte(id) ?? { typ: '' })) return { decks: anzahl, liste: [], standardland: true };
+    const bestand = sammlung.bestand();
+    const liste = (await passung.fuer(id)).map(({ deck, kommandeur, raus, art, anteil, synergie, grund }) => ({
+      id: deck.id, name: deck.name, kommandeur: kartenAnsicht(kommandeur, bestand), art, anteil, synergie, grund, raus: raus && kartenAnsicht(raus, bestand),
+    }));
+    return { decks: anzahl, liste };
+  },
+  /** Eigene Commander, in deren Deck diese Karte am besten aufgehoben ist */
+  kommandeureFuer: async (id) => {
+    brauchtBank();
+    const liste = await radar.kommandeureFuer(id, melde);
+    const bestand = sammlung.bestand();
+    return liste.map(({ karte, ...e }) => ({ ...kartenAnsicht(karte, bestand), ...e }));
+  },
   archetypen: (o) => bauer.archetypUebersicht(o, melde),
   baueTurnier: async (o) => bauErgebnis(await bauer.baueTurnier(o, melde)),
 };

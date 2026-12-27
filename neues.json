@@ -1,5 +1,30 @@
 [
   {
+    "version": "3.0.0",
+    "de": [
+      "Neu: Passt in deine Decks. Klick eine Karte nur an, in der Sammlung oder unter „Karten hinzufügen“, und du siehst sofort, in welche deiner Commander-Decks sie passt, wie viele Spieler sie dort spielen und welche Karte dafür raus könnte.",
+      "Neuer Look: Die ganze App ist neu gestaltet, mit Leder und Messing wie im Logo und dem Artwork deiner eigenen Karten im Hintergrund.",
+      "Neu: Das kannst du mit deinen Karten bauen. Der Deckbauer vergleicht deine Commander mit echten Decks und zeigt, wie viel davon du schon hast.",
+      "Neu: Deck um diese Karte bauen. Brewbinder sucht unter deinen Commandern den passenden und baut die Karte auf jeden Fall ein.",
+      "Neu: Drucken. Ganze Decks, nur die fehlenden Karten, Tokens oder einzelne Karten in Originalgröße, direkt am Drucker oder als PDF, neun Karten je Blatt. Gedacht als Proxies zum Ausprobieren zu Hause.",
+      "Jedes Deck zeigt oben, welche Tokens du dafür brauchst und welche Karten sie machen.",
+      "Neu: Wert deiner Sammlung. Ein Klick auf den Marktwert zeigt den Verlauf und welche deiner Karten teurer oder billiger geworden sind.",
+      "Nach einem Import siehst du, welchen Decks die neuen Karten am meisten bringen.",
+      "Im Deck kannst du Änderungen rückgängig machen (Strg+Z) und ein Deck duplizieren."
+    ],
+    "en": [
+      "New: Fits your decks. Just click a card, in your collection or under “Add cards”, and you see right away which of your Commander decks it fits, how many players run it there, and which card it could replace.",
+      "New look: the whole app has been redesigned, with leather and brass like the logo and artwork from your own cards in the background.",
+      "New: What you can build with your cards. The deck builder compares your commanders with real decks and shows how much of each you already own.",
+      "New: Build a deck around this card. Brewbinder finds the right one among your commanders and always includes the card.",
+      "New: Print. Whole decks, only the missing cards, tokens or single cards in original size, straight to your printer or as a PDF, nine cards per sheet. Meant as proxies for trying things out at home.",
+      "Every deck shows at the top which tokens you need and which cards make them.",
+      "New: Value of your collection. Click the market value to see how it changes over time and which of your cards went up or down.",
+      "After an import you see which decks gain the most from the new cards.",
+      "In a deck you can undo changes (Ctrl+Z) and duplicate the deck."
+    ]
+  },
+  {
     "version": "2.9.0",
     "de": [
       "Neu: Testspiel. Spiel ein Deck allein durch wie bei Moxfield: Starthand mit Mulligan, ziehen, Karten frei aufs Spielfeld legen und tappen, Leben, Gift und Mana zählen. Jede Aktion hat eine Taste, ? zeigt alle.",

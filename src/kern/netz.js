@@ -70,6 +70,16 @@ class Zwischenspeicher {
     return path.join(this.ordner, `${crypto.createHash('sha1').update(schluessel).digest('hex')}.json`);
   }
 
+  /** Der gespeicherte Wert ohne Netzzugriff; undefined, wenn es keinen gibt oder er zu alt ist. */
+  gemerkt(schluessel, maxAlterMs) {
+    try {
+      const alt = liesJson(this.datei(schluessel));
+      return alt && Date.now() - alt.zeit < maxAlterMs ? alt.wert : undefined;
+    } catch {
+      return undefined; // Beschädigte Einträge erneuert hole().
+    }
+  }
+
   /** maxAlterMs: Zahl oder Funktion(wert), wenn die Haltbarkeit vom Inhalt abhängt. */
   async hole(schluessel, maxAlterMs, laden) {
     const datei = this.datei(schluessel);

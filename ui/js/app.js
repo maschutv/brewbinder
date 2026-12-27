@@ -9,6 +9,7 @@ import { zeigeBauer } from './bauer.js';
 import { zeigeSpiel } from './spiel.js';
 import { zeigeUeber, zeigeNeues } from './ueber.js';
 import { schliesseDetail } from './detail.js';
+import { stimmung, stimmungFuer } from './stimmung.js';
 
 const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, spiel: zeigeSpiel, bauer: zeigeBauer };
 const inhalt = document.getElementById('inhalt');
@@ -22,6 +23,8 @@ export function gehe(ziel, ...args) {
     else b.removeAttribute('aria-current');
   }
   inhalt.scrollTop = 0;
+  if (ziel === 'spiel') stimmung(null);
+  else if (ziel !== 'deck') stimmungFuer(ziel); // Ein Deck zeigt das Artwork seines Commanders.
   ANSICHTEN[ziel](inhalt, ...args);
 }
 zustand.gehe = gehe;

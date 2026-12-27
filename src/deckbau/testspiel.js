@@ -113,25 +113,27 @@ function ausText(k) {
 }
 
 /**
- * Tokens und Emblems, die das Deck erzeugt (deck: true), dazu die gängigen Artefakt-Tokens.
+ * Tokens und Emblems, die das Deck erzeugt (deck: true, durch: Namen der Karten), dazu die gängigen Artefakt-Tokens.
  * katalog: alle gedruckten Tokens mit Bild und den Karten, die sie erzeugen (src/kern/tokens.js)
  */
 function tokens(karten, katalog = []) {
   const gefunden = new Map();
-  const merke = (t, deck) => {
+  const merke = (t, deck, durch = null) => {
     const s = [t.name, t.sta, t.wid, t.farben, t.typ, ohneKlammern(t.text).trim().toLowerCase()].join('|');
     const alt = gefunden.get(s);
-    if (alt) alt.deck ||= deck;
-    else gefunden.set(s, { ...spieltoken(t), deck });
+    const e = alt ?? { ...spieltoken(t), deck, durch: [] };
+    e.deck ||= deck;
+    if (durch && !e.durch.includes(durch)) e.durch.push(durch);
+    gefunden.set(s, e);
   };
   const fest = (name) => katalog.find((t) => t.name === name && t.typ === `Artifact — ${name}`) ?? { name, typ: `Artifact — ${name}`, sta: null, wid: null, farben: '', text: FESTE[name] };
   for (const k of karten) {
     const namen = new Set([k.name, ...k.name.split(' // ')]);
     const bekannt = katalog.filter((t) => (t.von.length ? t.von : t.vielleicht ?? []).some((n) => namen.has(n)));
-    for (const t of bekannt) merke(t, true);
+    for (const t of bekannt) merke(t, true, k.name);
     const text = ohneKlammern(k.text);
-    if (!bekannt.length) for (const t of ausText(k)) merke(bebildere(t, katalog), true);
-    for (const name of Object.keys(FESTE)) if (new RegExp(`\\b${name} tokens?\\b`).test(text)) merke(fest(name), true);
+    if (!bekannt.length) for (const t of ausText(k)) merke(bebildere(t, katalog), true, k.name);
+    for (const name of Object.keys(FESTE)) if (new RegExp(`\\b${name} tokens?\\b`).test(text)) merke(fest(name), true, k.name);
   }
   for (const name of Object.keys(FESTE)) merke(fest(name), false);
   return [...gefunden.values()].sort((a, b) => a.name.localeCompare(b.name));

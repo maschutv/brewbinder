@@ -1,9 +1,10 @@
 // Dialog „Karten hinzufügen“: Karte suchen, Druck wählen, Ausführung angeben. Bleibt für die nächste Karte offen.
 
 import { tr } from './sprache.js';
-import { mtg, h, setze, kartenbild, dialog, melde, versuche, verzoegert, nurLetzte } from './basis.js';
+import { mtg, h, setze, kartenbild, dialog, melde, versuche, verzoegert, nurLetzte, verbergeVorschau } from './basis.js';
 import { zustand } from './zustand.js';
 import { druckwahl } from './druckwahl.js';
+import { bereiteDecksVor, passtInDecks } from './passung.js';
 
 // Sprache und Zustand bleiben für die nächste Karte erhalten, weil man meist ganze Stapel gleich einträgt.
 const merker = { sprache: 'en', zustand: 'near_mint' };
@@ -28,6 +29,7 @@ export function oeffneHinzufuegen(id = null, name = '') {
   }) });
 
   async function waehleKarte(karte, kartenname) {
+    setze(decks, h('h3', {}, tr('Passt in deine Decks')), h('p', { class: 'fuer' }, kartenname), passtInDecks(karte, { vorDeck: () => d.zu() }).el);
     const wahl = await druckwahl({ karte, name: kartenname, start: { ...merker }, knopf: tr('Zur Sammlung hinzufügen'), beiWahl: async (neu) => {
       Object.assign(merker, { sprache: neu.sprache, zustand: neu.zustand });
       if (!(await versuche(() => mtg.dienst('einfuegen', neu)))) return;
@@ -39,7 +41,14 @@ export function oeffneHinzufuegen(id = null, name = '') {
     if (wahl) setze(rechts, wahl.el);
   }
 
-  dialog(tr('Karten hinzufügen'), h('div', { class: 'hinzufuegen' }, h('div', { class: 'suche' }, eingabe, treffer), rechts), { breit: true });
+  // Daneben steht, in welche der eigenen Decks die angeklickte Karte passt. Ohne Commander-Deck bleibt der Platz den Drucken.
+  const decks = h('section', { class: 'passtspalte', hidden: true, 'aria-label': tr('Passt in deine Decks') }, h('h3', {}, tr('Passt in deine Decks')),
+    h('p', { class: 'leise' }, tr('Klick links eine Karte an. Hier siehst du dann sofort, in welches deiner Decks sie passt. Eintragen musst du sie dafür nicht.')));
+  const d = dialog(tr('Karten hinzufügen'), h('div', { class: 'hinzufuegen' }, h('div', { class: 'suche' }, eingabe, treffer), rechts, decks), { breit: true, beimSchliessen: verbergeVorschau });
+  bereiteDecksVor().then((anzahl) => {
+    decks.hidden = !anzahl;
+    d.el.classList.toggle('mitdecks', anzahl > 0);
+  });
   eingabe.focus();
   if (id) waehleKarte(id, name);
 }

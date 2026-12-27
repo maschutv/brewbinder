@@ -84,6 +84,7 @@ function planCommander({ bank, formatId, kommandeure, statistik, themenStatistik
 
   return {
     art: 'commander',
+    statistik: Boolean(haupt),
     ident,
     erlaubt: (k) => erlaubt(k) && !gesperrt(k),
     profil,
