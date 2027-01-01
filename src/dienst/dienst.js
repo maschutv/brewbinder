@@ -3,6 +3,7 @@
 
 const path = require('node:path');
 const { tr, sprache } = require('../kern/sprache.js');
+const kombotext = require('../kern/kombotext.js');
 const { parentPort, workerData, Worker } = require('node:worker_threads');
 const { FORMATE, LEGAL_BIT, format, legalitaet } = require('../kern/formate.js');
 const { Kartenbank } = require('../kern/kartenbank.js');
@@ -32,7 +33,8 @@ const sammlung = new Sammlung(ordner, bank, () => decks.eigeneKarten());
 let wartenderImport = null; // gelesene Sammlungsdatei, bis der Nutzer entscheidet, wie sie übernommen wird
 const raeumeDecksAuf = () => decks.gibHerausgenommeneFrei((karten) => sammlung.uebernimm(karten));
 raeumeDecksAuf(); // Bis Version 2.8 blieben herausgenommene Karten dem Deck zugeordnet.
-const quellen = new Quellen(bank, new Zwischenspeicher(path.join(ordner, 'Zwischenspeicher')));
+const zwischenspeicher = new Zwischenspeicher(path.join(ordner, 'Zwischenspeicher'));
+const quellen = new Quellen(bank, zwischenspeicher);
 const bauer = new Deckbauer({ bank, sammlung, decks, quellen });
 const radar = new Radar({ bank, sammlung, quellen, bauer });
 const passung = new Passung({ bank, decks, bauer });
@@ -122,7 +124,14 @@ function deckAnsicht(deck) {
 
 function komboAnsicht(liste) {
   const bestand = sammlung.bestand();
-  return liste.map(({ ids, weitere, ergebnis, text }) => ({ weitere, ergebnis, text, karten: ids.map((id) => kartenAnsicht(bank.karte(id), bestand)) }));
+  const deutsch = sprache() === 'de';
+  return liste.map(({ ids, weitere, ergebnis, text }) => {
+    const karten = ids.map((id) => bank.karte(id));
+    const aus = { weitere, ergebnis, text, karten: karten.map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: deutsch ? k.deutsch.namen.join(' // ') || null : null })) };
+    if (!deutsch) return aus;
+    const ablauf = kombotext.uebersetzeAblauf(text, karten.map((k) => ({ en: k.name, de: k.deutsch.namen.join(' // ') || null })));
+    return { ...aus, weitere: weitere.map(kombotext.vorlage), ergebnis: ergebnis.map(kombotext.ergebnis), text: ablauf.text, offen: ablauf.offen, original: text };
+  });
 }
 
 function bauErgebnis(r) {
@@ -133,6 +142,18 @@ function bauErgebnis(r) {
 const brauchtBank = () => {
   if (!bank.bereit) throw new Error(tr('Die Kartendaten fehlen noch. Bitte zuerst die Kartendaten laden.'));
 };
+
+/** Führt eine Änderung an der Sammlung aus und vergleicht, welche Decks dadurch gewachsen sind. */
+async function mitWirkung(aendere) {
+  const vorher = await radar.stichprobe();
+  const ergebnis = aendere();
+  const nachher = await radar.stichprobe();
+  const bestand = sammlung.bestand();
+  // Nur wer schon vorher verglichen war, hat einen Unterschied zu zeigen; beim allerersten Import gibt es keinen.
+  const decksDazu = [...nachher.punkte].map(([k, p]) => ({ ...kartenAnsicht(k, bestand), vorher: vorher.punkte.get(k) ?? 0, nachher: p })).filter((e) => vorher.alle.has(bank.karte(e.karte)) && e.nachher - e.vorher >= 0.005)
+    .sort((a, b) => b.nachher - b.vorher - a.nachher + a.vorher).slice(0, 3);
+  return { ...ergebnis, wirkung: { decks: decksDazu, kommandeure: vorher.alle.size ? [...nachher.alle].filter((k) => !vorher.alle.has(k)).map((k) => kartenAnsicht(k, bestand)) : [] } };
+}
 
 let aktualisierung = null;
 
@@ -216,15 +237,36 @@ const METHODEN = {
     if (!wartenderImport) throw new Error(tr('Bitte wähle die Datei noch einmal aus.'));
     const gelesen = wartenderImport;
     wartenderImport = null;
-    const vorher = await radar.stichprobe();
-    const ergebnis = sammlung.uebernimmImport(gelesen, modus);
-    const nachher = await radar.stichprobe();
-    const bestand = sammlung.bestand();
-    // Nur wer schon vorher verglichen war, hat einen Unterschied zu zeigen; beim allerersten Import gibt es keinen.
-    const decksDazu = [...nachher.punkte].map(([k, p]) => ({ ...kartenAnsicht(k, bestand), vorher: vorher.punkte.get(k) ?? 0, nachher: p })).filter((e) => vorher.alle.has(bank.karte(e.karte)) && e.nachher - e.vorher >= 0.005)
-      .sort((a, b) => b.nachher - b.vorher - a.nachher + a.vorher).slice(0, 3);
-    return { ...ergebnis, wirkung: { decks: decksDazu, kommandeure: vorher.alle.size ? [...nachher.alle].filter((k) => !vorher.alle.has(k)).map((k) => kartenAnsicht(k, bestand)) : [] } };
+    return mitWirkung(() => sammlung.uebernimmImport(gelesen, modus));
   },
+  /** Angaben zu einem mit dem Handy gescannten Druck */
+  scanKarte: (id) => {
+    const d = bank.drucke.get(id);
+    const k = d && bank.karte(d.karte);
+    if (!k) throw new Error(tr('Dieser Druck ist nicht in der Kartenbank.'));
+    return { karte: k.id, name: k.name, deutsch: sprache() === 'de' ? k.deutsch.namen[0] ?? null : null, set: d.set, setName: bank.setName(d.set), nr: d.nr, finish: d.finish, eur: d.eur, eurFoil: d.eurFoil };
+  },
+  /** Der deutsche Druck derselben Ausgabe zum Vergleichen der Sprache. id = null: Es gibt keinen oder Scryfall hat kein Bild davon. */
+  scanDeutsch: async (id) => {
+    const d = bank.drucke.get(id);
+    const k = d && bank.karte(d.karte);
+    if (!k) throw new Error(tr('Dieser Druck ist nicht in der Kartenbank.'));
+    const wert = await zwischenspeicher.hole(`deutsch|${d.set}|${d.nr}`, 60 * 86400000, async () => {
+      try {
+        const de = await (await hole(`https://api.scryfall.com/cards/${encodeURIComponent(d.set)}/${encodeURIComponent(d.nr)}/de`)).json();
+        return { id: ['highres_scan', 'lowres'].includes(de.image_status) ? de.id : null, gibtEs: true };
+      } catch (f) {
+        if (f.status === 404) return { id: null, gibtEs: false };
+        throw f;
+      }
+    });
+    return { ...wert, textarm: k.typ.startsWith('Basic') || k.layout === 'split' };
+  },
+  scanUebernehmen: (karten) => mitWirkung(() => {
+    const seit = new Date().toISOString();
+    sammlung.uebernimm(karten.map((k) => ({ ...k, seit })));
+    return { karten: karten.reduce((s, k) => s + k.anzahl, 0) };
+  }),
   exportStand: (programm = 'manabox') => ({ alle: sammlung.eintraege.reduce((s, e) => s + e.anzahl, 0), neu: sammlung.neueEintraege(programm).reduce((s, e) => s + e.anzahl, 0), decks: decks.liste.length }),
   exportCsv: (nurNeue = false, programm = 'manabox') => sammlung.exportiere(nurNeue, programm),
   exportFertig: (programm = 'manabox') => sammlung.merkeAbgleich(programm),
@@ -292,7 +334,8 @@ const METHODEN = {
   /** eigen: Die Karten gehören dem Nutzer zusätzlich zur Sammlungsliste. */
   deckImport: (neue, eigen) => neue.map(({ id = null, name, format: f, karten }) => decks.speichern({ id, name, format: f, karten, besitz: eigen ? karten : null }).id),
   deckBesitz: (id, an) => deckAnsicht(decks.setzeBesitz(id, Boolean(an))),
-  deckAusgabe: (id, alt, neu) => deckAnsicht(decks.setzeAusgabe(id, alt, neu, alt.zone)),
+  /** auchBesitz: Der Nutzer besitzt die neue Ausgabe; sonst ändert sich nur, wie die Karte im Deck aussieht. */
+  deckAusgabe: (id, alt, neu, auchBesitz) => deckAnsicht(decks.setzeAusgabe(id, alt, neu, alt.zone, auchBesitz)),
   /** Combos, die vollständig im Deck stecken (ohne Side- und Maybeboard), die mit den wenigsten Karten zuerst. */
   deckKombos: async ({ format: formatId, karten }) => {
     brauchtBank();

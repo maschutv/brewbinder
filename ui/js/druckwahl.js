@@ -9,11 +9,12 @@ import { ZUSTAENDE, SPRACHEN, FOIL, SELTENHEIT } from './zustand.js';
  * max:    höchste Anzahl
  * felder: 'alle' oder 'ausgabe' (ohne Sprache und Zustand)
  * knopf:  Beschriftung; beiWahl({ druck, foil, sprache, zustand, anzahl }) wird beim Klick aufgerufen
+ * zusatz: weiteres Element über den Knöpfen
  * abbrechen: gesetzt beim Bearbeiten vorhandener Exemplare; dann Kartenbild links, Angaben rechts, Editionen nur auf Wunsch
  */
 const feld = (titel, inhalt) => h('label', { class: 'feld' }, h('span', {}, titel), inhalt);
 
-export async function druckwahl({ karte, name, start = {}, max = 999, felder = 'alle', knopf, beiWahl, abbrechen = null }) {
+export async function druckwahl({ karte, name, start = {}, max = 999, felder = 'alle', knopf, beiWahl, zusatz = null, abbrechen = null }) {
   const bearbeiten = Boolean(abbrechen);
   const drucke = await versuche(() => mtg.dienst('drucke', karte));
   if (!drucke) return null;
@@ -31,6 +32,9 @@ export async function druckwahl({ karte, name, start = {}, max = 999, felder = '
   const zeigeTeilung = () => {
     if (!teilen) return;
     const n = Math.min(Math.max(Math.trunc(werte.anzahl) || 1, 1), max);
+    if (felder === 'ausgabe') return setze(teilung, n === max
+      ? tr`Alle ${max} bekommen dieses Artwork. Willst du verschiedene mischen, stell eine kleinere Zahl ein.`
+      : tr`${n} von ${max} bekommen dieses Artwork, ${max - n} bleiben, wie sie sind.`);
     setze(teilung, n === max
       ? tr`Alle ${max} Exemplare werden geändert. Willst du sie aufteilen, etwa nach Sprache, stell eine kleinere Zahl ein.`
       : tr`${n} von ${max} bekommen die neuen Angaben, ${max - n} bleiben, wie sie sind. Danach stehen beide getrennt in deiner Sammlung.`);
@@ -57,6 +61,7 @@ export async function druckwahl({ karte, name, start = {}, max = 999, felder = '
           liste.length > 1 && felder === 'alle' && h('button', { class: 'klein', 'aria-expanded': String(gitterOffen), onclick: klappe }, gitterOffen ? tr('Editionen ausblenden') : tr`Andere Edition oder Artwork wählen (${liste.length})`)),
         h('div', { class: 'felder' }, sprache, zust, foil, anzahl),
         teilen && teilung,
+        zusatz,
         h('div', { class: 'knoepfe aktionen' }, h('button', { onclick: abbrechen }, tr('Abbrechen')), los));
     }
     zeigeTeilung();
@@ -67,6 +72,11 @@ export async function druckwahl({ karte, name, start = {}, max = 999, felder = '
     zeichne();
   } }, kartenbild(d.id, name), h('small', {}, `${d.set.toUpperCase()} ${d.nr}`), h('small', {}, d.datum.slice(0, 4))));
   const gitter = h('div', { class: 'druckgitter', hidden: !gitterOffen }, knoepfe);
+  // Von einem Standardland gibt es Hunderte Ausgaben.
+  const filter = liste.length > 30 && felder === 'ausgabe' && h('input', { type: 'search', class: 'druckfilter', placeholder: tr`${liste.length} Ausgaben: Edition suchen`, 'aria-label': tr('Edition suchen'), oninput: (e) => {
+    const t = e.target.value.trim().toLowerCase();
+    liste.forEach((d, i) => (knoepfe[i].hidden = !`${d.setName} ${d.set} ${d.nr} ${d.datum.slice(0, 4)}`.toLowerCase().includes(t)));
+  } });
   const zeigeWahl = () => gitterOffen && start.druck && knoepfe[liste.indexOf(wahl)].scrollIntoView({ block: 'center' });
   function klappe() {
     gitterOffen = !gitterOffen;
@@ -76,17 +86,17 @@ export async function druckwahl({ karte, name, start = {}, max = 999, felder = '
   }
   zeichne();
   const el = bearbeiten
-    ? h('div', { class: 'druckwahl bearbeiten' }, h('div', { class: 'exemplarkopf' }, bild, form), gitter)
+    ? h('div', { class: 'druckwahl bearbeiten' }, h('div', { class: 'exemplarkopf' }, bild, form), filter, gitter)
     : h('div', { class: 'druckwahl' }, h('h3', {}, name), form, gitter);
   return { el, zeigeWahl };
 }
 
 /** Dialog, um für vorhandene Exemplare Edition, Artwork, Foil, Sprache oder Zustand zu ändern. beiWahl liefert true, wenn es geklappt hat. */
-export async function oeffneAusgabewechsel({ beiWahl, ...angaben }) {
+export async function oeffneAusgabewechsel({ beiWahl, titel = tr('Exemplar ändern'), ...angaben }) {
   const wahl = await druckwahl({ ...angaben, max: angaben.start.anzahl, knopf: tr('Übernehmen'), abbrechen: () => d.zu(), beiWahl: async (neu) => {
     if (await beiWahl(neu)) d.zu();
   } });
   if (!wahl) return;
-  const d = dialog(tr('Exemplar ändern'), h('div', { class: 'drucke' }, wahl.el), { breit: true });
+  const d = dialog(titel, h('div', { class: 'drucke' }, wahl.el), { breit: true });
   wahl.zeigeWahl();
 }

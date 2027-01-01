@@ -6,8 +6,8 @@
 //  - Inhalte kommen über app:// aus dem Ordner „ui“, Bilder über karte:// aus einem Zwischenspeicher.
 //  - Die Oberfläche selbst darf nicht ins Netz; Navigation, neue Fenster, Downloads und Berechtigungen sind gesperrt.
 
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, protocol, session, shell } = require('electron');
-const { tr, sprache, setzeSprache, SPRACHEN, WOERTER } = require('./src/kern/sprache.js');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, screen, session, shell } = require('electron');
+const { tr, sprache, setzeSprache, gebietsschema, SPRACHEN, WOERTER } = require('./src/kern/sprache.js');
 const { liesJson, schreibeJson } = require('./src/kern/speicher.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -21,6 +21,8 @@ const { Warteschlange } = require('./src/kern/warteschlange.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('./src/kern/adressen.js');
 const forge = require('./src/kern/forge.js');
 const { dateiname } = require('./src/kern/deckdatei.js');
+const sicherung = require('./src/kern/sicherung.js');
+const { Handyscan } = require('./src/scan/handyscan.js');
 
 const UI = path.join(__dirname, 'ui');
 const START = 'app://ui/index.html';
@@ -59,6 +61,7 @@ function starteDienst() {
   dienst.on('error', (f) => {
     for (const antwort of offen.values()) antwort({ fehler: tr`Der Hintergrunddienst ist abgestürzt: ${f.message}` });
     offen.clear();
+    if (rettung()) return;
     dialog.showErrorBox('Brewbinder', tr`Der Hintergrunddienst konnte nicht arbeiten:\n${f.message}\n\nDeine Daten liegen unverändert in:\n${DATEN}`);
   });
 }
@@ -68,6 +71,58 @@ const frage = (methode, ...args) => new Promise((fertig) => {
   offen.set(nr, fertig);
   dienst.postMessage({ nr, methode, args });
 });
+
+/** Wartet, bis laufende Änderungen gespeichert sind, aber nicht ewig: Der Dienst kann abgestürzt sein. */
+const gespeichert = () => Promise.race([frage('status'), new Promise((r) => setTimeout(r, 3000))]);
+
+// ---------- Sicherungen ----------
+
+function sichereAlles() {
+  try {
+    sicherung.erstelle(DATEN, { version: app.getVersion() });
+  } catch (f) {
+    console.error('Sicherung nicht angelegt:', f.message); // Eine volle Festplatte darf das Schließen nicht verhindern.
+  }
+}
+
+async function spieleSicherungEin(inhalt) {
+  await gespeichert();
+  sichereAlles();
+  await neuStarten(() => sicherung.spieleEin(DATEN, inhalt));
+}
+
+/** Sind Sammlung oder Decks beschädigt, bietet das Programm die letzte Sicherung an. */
+function rettung() {
+  if (sicherung.lesbar(DATEN)) return false;
+  const [letzte] = sicherung.liste(DATEN);
+  if (!letzte) return false;
+  const wahl = dialog.showMessageBoxSync({
+    type: 'warning', title: 'Brewbinder', message: tr('Deine Sammlung lässt sich nicht lesen'),
+    detail: tr`Die Datei ist beschädigt. Es gibt eine Sicherung vom ${new Date(letzte.zeit).toLocaleString(gebietsschema(), { dateStyle: 'long', timeStyle: 'short' })} mit ${letzte.karten} Karten und ${letzte.decks} Decks. Soll Brewbinder sie wiederherstellen?`,
+    buttons: [tr('Wiederherstellen'), tr('Abbrechen')], defaultId: 0, cancelId: 1, noLink: true,
+  });
+  if (wahl !== 0) return false;
+  neuStarten(() => sicherung.spieleEin(DATEN, sicherung.lies(path.join(sicherung.ordnerVon(DATEN), letzte.name)))).catch((f) => dialog.showErrorBox('Brewbinder', f.message));
+  return true;
+}
+
+const SICHERUNGEN = {
+  liste: () => sicherung.liste(DATEN),
+  ordner: async () => {
+    await fs.promises.mkdir(sicherung.ordnerVon(DATEN), { recursive: true });
+    await shell.openPath(sicherung.ordnerVon(DATEN));
+  },
+  wiederherstellen: async (name) => {
+    if (!sicherung.liste(DATEN).some((s) => s.name === name)) throw new Error(tr('Diese Sicherung gibt es nicht mehr.'));
+    await spieleSicherungEin(sicherung.lies(path.join(sicherung.ordnerVon(DATEN), name)));
+  },
+  ausDatei: async () => {
+    const wahl = await dialog.showOpenDialog(fenster, { title: tr('Sicherungsdatei auswählen'), defaultPath: sicherung.ordnerVon(DATEN), filters: [{ name: tr('Brewbinder-Sicherungen'), extensions: ['json'] }], properties: ['openFile'] });
+    if (wahl.canceled) return;
+    if ((await fs.promises.stat(wahl.filePaths[0])).size > 200e6) throw new Error(tr('Diese Datei ist keine lesbare Brewbinder-Sicherung.'));
+    await spieleSicherungEin(sicherung.lies(wahl.filePaths[0]));
+  },
+};
 
 const aktualisierer = new Aktualisierer({
   dateien: originalDateien, daten: DATEN, version: app.getVersion(),
@@ -96,22 +151,129 @@ let forgeKarten = null; // { ordner, editionen }, einmal gelesen je Ordner
 const forgeEditionen = (ordner) => (forgeKarten?.ordner === ordner ? forgeKarten : (forgeKarten = { ordner, editionen: forge.liesEditionen(ordner) })).editionen;
 const forgeStand = (ordner) => ordner && { ordner, version: forge.version(ordner), adventure: fs.existsSync(path.join(ordner, forge.PROGRAMME.adventure)) };
 
+/** Karten scannen mit dem Handy; entsteht erst, wenn jemand scannen will. */
+let handyscan = null;
+const handy = () => (handyscan ??= new Handyscan({
+  ordner: DATEN, kartenOrdner: path.join(DATEN, 'Kartendaten'), katalog: path.join(__dirname, 'src', 'scan', 'erkennung.bin'),
+  host: app.isPackaged ? undefined : process.env.MTG_SCAN_HOST,
+  dekodiere: (daten) => {
+    const bild = nativeImage.createFromBuffer(daten);
+    const { width, height } = bild.getSize();
+    return width >= 200 && height >= 200 && width * height <= 4e6 ? { breite: width, hoehe: height, daten: bild.toBitmap(), bgr: true } : null;
+  },
+  holeBild: async (id, groesse) => {
+    const q = bildQuelle(`karte://bild/${groesse}/front/${id}`);
+    return q && { daten: await holeBild(q), typ: q.typ };
+  },
+  karteInfo: async (id) => {
+    const antwort = await frage('scanKarte', id);
+    if (antwort.fehler) throw new Error(antwort.fehler);
+    return antwort.wert;
+  },
+  deutschVon: async (id) => {
+    const antwort = await frage('scanDeutsch', id);
+    if (antwort.fehler) throw new Error(antwort.fehler);
+    return antwort.wert;
+  },
+  melde: (stand) => fenster?.webContents.send('ereignis', { ereignis: 'handyscan', stand }),
+}));
+const HANDYSCAN = {
+  stand: () => handy().stand(),
+  starten: () => handy().starte(),
+  stoppen: () => handy().stoppe(),
+  aendern: (nr, neu) => handy().aendere(Number(nr), Object(neu)),
+  leeren: () => handy().leere(),
+  uebernehmen: async () => {
+    const antwort = await frage('scanUebernehmen', handy().fuerSammlung());
+    if (antwort.fehler) throw new Error(antwort.fehler);
+    handy().leere();
+    return antwort.wert;
+  },
+};
+
+// ---------- Stream-Fenster ----------
+// Zeigt Zuschauern das Testspiel ohne die Handkarten. Sobald es einmal offen war, bleibt das Hauptfenster bis zum Beenden für
+// Aufnahmen unsichtbar: OBS nimmt sonst nach dem Schließen womöglich das Hauptfenster, weil es zum selben Programm gehört.
+
+const STREAM = 'app://ui/stream.html';
+let streamfenster = null;
+let streamstand = null; // was die Zuschauer zuletzt gesehen haben
+const FENSTERSTREAM = {
+  offen: () => Boolean(streamfenster),
+  oeffnen: () => {
+    fenster.setContentProtection(true);
+    if (!streamfenster) oeffneStreamfenster();
+    return true;
+  },
+  schliessen: () => {
+    streamfenster?.close();
+    return true;
+  },
+  stand: (stand) => {
+    streamstand = stand;
+    streamfenster?.webContents.send('stream', { stand });
+  },
+  zeige: (zeige) => streamfenster?.webContents.send('stream', { zeige }),
+};
+
+/** Gemerkte Größe und Lage, damit die Szene in OBS beim nächsten Mal noch passt. */
+function streamlage() {
+  const { stream } = einstellungen();
+  if (!stream || !['x', 'y', 'width', 'height'].every((k) => Number.isInteger(stream[k]))) return { width: 1600, height: 900 };
+  const sichtbar = screen.getAllDisplays().some(({ workArea: a }) => stream.x < a.x + a.width - 80 && stream.x + stream.width > a.x + 80 && stream.y < a.y + a.height - 40 && stream.y >= a.y - 20);
+  return sichtbar ? stream : { width: stream.width, height: stream.height };
+}
+
+function oeffneStreamfenster() {
+  const f = new BrowserWindow({
+    ...streamlage(), useContentSize: false, minWidth: 960, minHeight: 540, minimizable: false, backgroundColor: '#0f191b', title: 'Brewbinder Stream',
+    icon: path.join(__dirname, 'build', 'icon.ico'), show: false, autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload-stream.js'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,
+      webviewTag: false, spellcheck: false, backgroundThrottling: false, devTools: !app.isPackaged,
+    },
+  });
+  streamfenster = f;
+  f.webContents.on('will-navigate', (e) => e.preventDefault());
+  f.once('ready-to-show', () => f.showInactive());
+  f.on('close', () => merke({ stream: f.getNormalBounds() }));
+  f.on('closed', () => {
+    streamfenster = null;
+    streamstand = null;
+    fenster?.webContents.send('ereignis', { ereignis: 'stream', offen: false });
+  });
+  f.loadURL(STREAM);
+}
+
 function ladeSprache() {
   const gemerkt = einstellungen().sprache;
   setzeSprache(SPRACHEN.includes(gemerkt) ? gemerkt : app.getLocale().startsWith('de') ? 'de' : 'en');
 }
 
-/** Dienst und Oberfläche in der neuen Sprache neu starten; laufende Änderungen werden vorher fertig gespeichert. */
+/** Startet Dienst und Oberfläche neu. dazwischen: Arbeit an den Dateien, solange kein Dienst läuft */
+async function neuStarten(dazwischen = () => {}) {
+  await dienst.terminate();
+  for (const antwort of offen.values()) antwort({ fehler: tr('Das Programm wird neu gestartet.') });
+  offen.clear();
+  handyscan?.stoppe();
+  handyscan = null; // Die Texte und Kartennamen darin gehören zum alten Stand.
+  try {
+    dazwischen();
+  } finally {
+    starteDienst();
+    fenster?.webContents.reload();
+    streamstand = null; // Die Texte darin gehören zur alten Sprache.
+    streamfenster?.webContents.reload();
+  }
+}
+
+/** Laufende Änderungen werden vorher fertig gespeichert. */
 async function wechsleSprache(neu) {
   if (neu === sprache()) return;
   setzeSprache(neu);
   merke({ sprache: neu });
   await frage('status');
-  await dienst.terminate();
-  for (const antwort of offen.values()) antwort({ fehler: tr('Das Programm wird neu gestartet.') });
-  offen.clear();
-  starteDienst();
-  fenster?.webContents.reload();
+  await neuStarten();
 }
 
 const eigenesNeues = () => liesNeues(originalDateien, app.isPackaged ? process.resourcesPath : __dirname);
@@ -131,16 +293,21 @@ const NEUES = {
   },
 };
 
-/** Nur die eigene Oberfläche darf Anfragen stellen. */
-const bediene = (kanal, fn) => ipcMain.handle(kanal, (e, ...args) => {
-  if (e.senderFrame?.url !== START) return { fehler: tr('Nicht erlaubt.') };
+/** Nur die eigene Oberfläche darf Anfragen stellen; seiten: von welcher Seite aus */
+const bediene = (kanal, fn, seiten = [START]) => ipcMain.handle(kanal, (e, ...args) => {
+  if (!seiten.includes(e.senderFrame?.url)) return { fehler: tr('Nicht erlaubt.') };
   return fn(...args);
 });
 
 function registriereAnfragen() {
   bediene('dienst', (methode, args) => frage(String(methode), ...(Array.isArray(args) ? args : [])));
 
-  bediene('sprache', () => ({ wert: { sprache: sprache(), woerter: WOERTER[sprache()] } }));
+  bediene('sprache', () => ({ wert: { sprache: sprache(), woerter: WOERTER[sprache()] } }), [START, STREAM]);
+  // Die Seite ist da und hört zu: Jetzt schickt die Oberfläche den Spielstand.
+  bediene('stream-bereit', () => {
+    fenster?.webContents.send('ereignis', { ereignis: 'stream', offen: true });
+    return { wert: streamstand };
+  }, [STREAM]);
   bediene('programm', () => ({ wert: { version: app.getVersion(), windows: os.release() } }));
   bediene('sprache-setzen', async (neu) => {
     if (!SPRACHEN.includes(neu)) return { fehler: tr('Nicht erlaubt.') };
@@ -251,6 +418,17 @@ function registriereAnfragen() {
     }
   });
 
+  for (const [kanal, aktionen] of [['handyscan', HANDYSCAN], ['sicherungen', SICHERUNGEN], ['stream', FENSTERSTREAM]]) {
+    bediene(kanal, async (aktion, ...args) => {
+      if (!Object.hasOwn(aktionen, aktion)) return { fehler: tr('Nicht erlaubt.') };
+      try {
+        return { wert: await aktionen[aktion](...args) };
+      } catch (f) {
+        return { fehler: f.message };
+      }
+    });
+  }
+
   // Gedruckt wird das Hauptfenster; die Druckregeln in app.css zeigen davon nur die Blätter mit den Karten.
   bediene('drucken', async (ziel, papier, titel) => {
     if (!['drucker', 'pdf'].includes(ziel) || !['A4', 'Letter'].includes(papier)) return { fehler: tr('Nicht erlaubt.') };
@@ -357,7 +535,10 @@ function oeffneFenster() {
     }
   });
   fenster.once('ready-to-show', () => fenster.show());
-  fenster.on('closed', () => (fenster = null));
+  fenster.on('closed', () => {
+    fenster = null;
+    streamfenster?.close();
+  });
   fenster.loadURL(START);
 }
 
@@ -365,6 +546,9 @@ app.on('web-contents-created', (_e, wc) => {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-attach-webview', (e) => e.preventDefault());
 });
+
+// Sonst hört Windows auf, das Stream-Fenster zu zeichnen, sobald ein anderes Fenster davor liegt, und OBS zeigt ein Standbild.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 // Nur eine Instanz: zwei gleichzeitige Programme könnten sich die Sammlung gegenseitig überschreiben.
 if (ZIEL) {
@@ -381,12 +565,14 @@ if (ZIEL) {
     sperreSitzung();
     registriereProtokolle();
     registriereAnfragen();
+    sichereAlles(); // Falls der PC beim letzten Mal abgestürzt ist oder Windows die App beendet hat.
     starteDienst();
     oeffneFenster();
     if (app.isPackaged) aktualisierer.starte();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => gespeichert().finally(() => app.quit()));
   app.on('will-quit', () => {
+    sichereAlles();
     if (app.isPackaged) aktualisierer.spieleEin();
   });
 } else {

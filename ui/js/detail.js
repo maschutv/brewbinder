@@ -16,11 +16,11 @@ export function schliesseDetail() {
   offen = null;
 }
 
-/** uid: bestimmter Eintrag der Sammlung, sonst druck und foil */
-export async function zeigeDetail(id, { druck = null, foil = null, uid = null } = {}) {
+/** uid: bestimmter Eintrag der Sammlung, sonst druck und foil; wechsleArtwork: gesetzt, wenn die Karte aus einem Deck geöffnet wurde */
+export async function zeigeDetail(id, { druck = null, foil = null, uid = null, wechsleArtwork = null } = {}) {
   const k = await versuche(() => mtg.dienst('karteDetail', id));
   if (!k) return;
-  offen = { id, druck, foil, uid };
+  offen = { id, druck, foil, uid, wechsleArtwork };
   const eigene = zustand.sammlung.filter((e) => e.karte === id);
   const gezeigt = eigene.find((e) => e.uid === uid) ?? (druck ? eigene.find((e) => e.druck === druck && (!foil || e.foil === foil)) : eigene[0])
     ?? { druck: druck ?? k.druck, rueck: k.rueck, foil: foil ?? 'normal' };
@@ -64,6 +64,7 @@ export async function zeigeDetail(id, { druck = null, foil = null, uid = null } 
     h('button', { class: 'leise schliessen', onclick: schliesseDetail, 'aria-label': tr('Details schließen') }, '✕'),
     bild,
     gezeigt.rueck && h('button', { class: 'breit', onclick: wende }, tr('Karte umdrehen')),
+    wechsleArtwork && h('button', { class: 'breit', title: tr('Ändert nur, wie die Karte in diesem Deck aussieht. Besitzen musst du die Ausgabe nicht.'), onclick: wechsleArtwork }, tr('Anderes Artwork fürs Deck')),
     h('h2', {}, k.name), h('div', { class: 'kosten' }, mana(k.kosten)),
     h('p', { class: 'typzeile' }, k.typ), h('div', { class: 'regeln' }, regeltext(k.text), (k.sta ?? k.loy) !== null && h('p', { class: 'werte' }, k.sta !== null ? `${k.sta}/${k.wid}` : tr`Loyalität ${k.loy}`)),
     passt.el,

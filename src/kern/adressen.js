@@ -4,7 +4,7 @@
 const path = require('node:path');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const GROESSEN = { thumb: 'webp', grid: 'webp', display: 'webp', art: 'webp', large: 'jpg' }; // large nur zum Drucken: JPG wandert unverändert ins PDF.
+const GROESSEN = { thumb: 'webp', grid: 'webp', display: 'webp', art: 'webp', normal: 'jpg', large: 'jpg' }; // normal für den Editionsvergleich beim Scannen, large zum Drucken: JPG wandert unverändert ins PDF.
 
 /** app://ui/… → { datei, typ } innerhalb von `wurzel`, sonst null. */
 function oberflaechenDatei(wurzel, adresse) {

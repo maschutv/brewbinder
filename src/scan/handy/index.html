@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="{{sprache}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1416">
+<title>Brewbinder</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="handy.css">
+</head>
+<body>
+<div id="buehne">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="rahmen" hidden><i></i><i></i><i></i><i></i></div>
+  <p id="hinweis" role="status" hidden></p>
+  <div id="zoom" hidden><button id="licht" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l9.5-12.5h-5.6z"/></svg></button></div>
+</div>
+<section id="start">
+  <h1></h1>
+  <p></p>
+  <button id="los" class="haupt"></button>
+  <label class="knopf"><span id="fototext"></span><input id="foto" type="file" accept="image/*" capture="environment"></label>
+  <p id="problem" role="alert"></p>
+</section>
+<footer>
+  <div id="letzte" hidden>
+    <img id="bild" alt="">
+    <div><strong id="name"></strong><span id="edition"></span><span id="unklar"></span></div>
+    <div id="menge"><button id="weg">−</button><b id="anzahl"></b><button id="mehr">+</button></div>
+  </div>
+  <div id="leiste">
+    <button id="foil" aria-pressed="false">Foil</button>
+    <div id="sprache" role="group"><button data-w="auto"></button><button data-w="de">DE</button><button data-w="en">EN</button><select></select></div>
+    <span id="summe"></span>
+  </div>
+</footer>
+<script type="application/json" id="texte">{{texte}}</script>
+<script type="module" src="handy.js"></script>
+</body>
+</html>

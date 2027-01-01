@@ -1,5 +1,48 @@
 [
   {
+    "version": "3.1.0",
+    "de": [
+      "Neu: Karten mit dem Handy scannen. QR-Code am PC abscannen, Karten vor die Kamera halten, fertig. Ohne extra App, mit iPhone und Android. Brewbinder erkennt Karte, Ausgabe und mit „Auto“ auch, ob sie deutsch oder englisch ist.",
+      "Neu: Stream-Fenster im Testspiel. Deine Zuschauer sehen dein Spiel live, deine Handkarten aber nur von hinten. In OBS wählst du „Brewbinder Stream“ als Fensteraufnahme.",
+      "Neu: Sicherungen. Beim Schließen speichert Brewbinder deine Sammlung und deine Decks in eine Datei. Unten links unter „Sicherungen“ holst du sie mit einem Klick zurück.",
+      "Neu: Anderes Artwork fürs Deck. Gib jeder Karte im Deck das Artwork, das dir am besten gefällt, auch wenn du diese Ausgabe nicht besitzt.",
+      "Combos zeigen ihre Abläufe jetzt auf Deutsch, das englische Original ist einen Klick entfernt.",
+      "Im Testspiel siehst du Karten groß, wenn du auf sie zeigst. Wie groß, stellst du oben rechts ein.",
+      "Im Testspiel kannst du deine Handkarten sortieren und Karten verdeckt aufs Spielfeld legen."
+    ],
+    "en": [
+      "New: Scan cards with your phone. Scan the QR code on your PC, hold your cards in front of the camera, done. No app to install, works on iPhone and Android. Brewbinder recognizes the card, its printing and, with “Auto”, whether it's English or German.",
+      "New: Stream window in the playtest. Your viewers see your game live, but your hand only as card backs. In OBS, pick “Brewbinder Stream” as a window capture.",
+      "New: Backups. When you close Brewbinder, it saves your collection and decks to a file. Bring them back with one click under “Backups” at the bottom left.",
+      "New: Change artwork in a deck. Give any card in a deck the artwork you like best, even if you don't own that printing.",
+      "Combo steps are now translated when you use the app in German.",
+      "In the playtest, point at a card to see it large. Set the size at the top right.",
+      "In the playtest, you can sort your hand and play cards face down."
+    ],
+    "bilder": [
+      [
+        "Scan cards with your phone",
+        "scan.jpg"
+      ],
+      [
+        "What you see and what your viewers see",
+        "stream.jpg"
+      ],
+      [
+        "Change artwork in a deck",
+        "change-artwork.jpg"
+      ],
+      [
+        "Combos with their steps",
+        "combos.jpg"
+      ],
+      [
+        "Playtest with large cards",
+        "playtest.jpg"
+      ]
+    ]
+  },
+  {
     "version": "3.0.0",
     "de": [
       "Neu: Passt in deine Decks. Klick eine Karte nur an, in der Sammlung oder unter „Karten hinzufügen“, und du siehst sofort, in welche deiner Commander-Decks sie passt, wie viele Spieler sie dort spielen und welche Karte dafür raus könnte.",

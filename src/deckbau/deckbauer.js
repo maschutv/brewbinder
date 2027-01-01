@@ -1,7 +1,8 @@
 // Der Deckbauer: verbindet Sammlung, Statistik, Optimierer und Manabasis zu fertigen Decks samt Kaufvorschlägen.
 
 const { format, legalitaet } = require('../kern/formate.js');
-const { tr } = require('../kern/sprache.js');
+const { tr, sprache } = require('../kern/sprache.js');
+const kombotext = require('../kern/kombotext.js');
 const { maxKopien, zonenliste } = require('../kern/decks.js');
 const { besitzt } = require('../kern/sammlung.js');
 const { istPlaneswalker, passtZusammen, darfAnfuehren } = require('../kern/kommandeur.js');
@@ -275,7 +276,7 @@ class Deckbauer {
       if (fehlt.length !== 1 || v.weitere.length || !fremd.includes(fehlt[0]) || v.beliebt < 200) continue;
       const [k] = fehlt;
       const partner = v.karten.filter((n) => n !== k.name);
-      const text = tr`schließt Combo mit ${partner.join(' + ')} (${v.ergebnis.slice(0, 2).join(', ')})`;
+      const text = tr`schließt Combo mit ${partner.join(' + ')} (${v.ergebnis.slice(0, 2).map((e) => (sprache() === 'de' ? kombotext.ergebnis(e) : e)).join(' · ')})`;
       if (bekannt.has(k)) bekannt.get(k).kombo ??= text;
       else if (liste.filter((x) => x.nurKombo).length < 6) {
         // Jede Combo-Karte bekommt einen eigenen Platz, und starke Karten müssen dafür nicht weichen.

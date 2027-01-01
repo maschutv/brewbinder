@@ -1,7 +1,7 @@
 // Die Arbeitsfläche für ein Deck. Wird für gespeicherte Decks und für frische Entwürfe aus dem Deckbauer benutzt.
 
 import { tr, GEBIET } from './sprache.js';
-import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige, dialog } from './basis.js';
+import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, regeltext, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige, dialog } from './basis.js';
 import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
 import { zeigeDetail } from './detail.js';
 import { oeffneAusgabewechsel } from './druckwahl.js';
@@ -90,22 +90,35 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       kartenwahl({ titel: tr('Alle möglichen Commander'), laden: (text, nurSammlung) => mtg.dienst('kommandeure', { format: deck.format, nurSammlung, text }), beiWahl: nimm })), { breit: true });
   };
 
-  const wechsleAusgabe = (k) => oeffneAusgabewechsel({
-    karte: k.karte, name: k.name, start: k, felder: 'ausgabe',
-    beiWahl: async (neu) => {
-      if (!deck.id) {
-        const n = Math.min(k.anzahl, Math.max(1, neu.anzahl));
-        return uebernimm(deck.karten.flatMap((x) => (x !== k ? [x] : [{ ...x, anzahl: x.anzahl - n }, { ...x, anzahl: n, druck: neu.druck, foil: neu.foil, gewaehlt: true }])).filter((x) => x.anzahl > 0));
-      }
-      const r = await versuche(() => mtg.dienst('deckAusgabe', deck.id, { karte: k.karte, druck: k.druck, foil: k.foil, zone: k.zone }, neu));
-      if (!r) return false;
-      deck = r;
-      davor.length = danach.length = 0; // Die neue Ausgabe steht auch in der Sammlung, das lässt sich hier nicht zurückdrehen.
-      zeichne();
-      if (deck.eigen) await zustand.ladeSammlung();
-      return true;
-    },
-  });
+  /** danachZeige: Die Karte ist rechts geöffnet und soll dort gleich in der neuen Ausgabe erscheinen. */
+  const wechsleAusgabe = (k, danachZeige = false) => {
+    const auchBesitz = h('input', { type: 'checkbox' });
+    const zeigeNeu = (neu) => danachZeige && zeigeImDeck({ ...k, druck: neu.druck, foil: neu.foil });
+    return oeffneAusgabewechsel({
+      karte: k.karte, name: k.name, start: k, felder: 'ausgabe', titel: tr('Artwork im Deck ändern'),
+      zusatz: deck.id && deck.eigen > 0
+        ? h('label', { class: 'haken' }, auchBesitz, tr('Diese Ausgabe besitze ich, auch in der Sammlung ändern'))
+        : null,
+      beiWahl: async (neu) => {
+        if (!deck.id) {
+          const n = Math.min(k.anzahl, Math.max(1, neu.anzahl));
+          const jetzt = deck.karten.find((x) => x === k) ?? deck.karten.find((x) => x.karte === k.karte && x.zone === k.zone && x.druck === k.druck && x.foil === k.foil);
+          const gut = await uebernimm(deck.karten.flatMap((x) => (x !== jetzt ? [x] : [{ ...x, anzahl: x.anzahl - n }, { ...x, anzahl: n, druck: neu.druck, foil: neu.foil, gewaehlt: true }])).filter((x) => x.anzahl > 0));
+          if (gut) zeigeNeu(neu);
+          return gut;
+        }
+        const r = await versuche(() => mtg.dienst('deckAusgabe', deck.id, { karte: k.karte, druck: k.druck, foil: k.foil, zone: k.zone }, neu, auchBesitz.checked));
+        if (!r) return false;
+        deck = r;
+        davor.length = danach.length = 0; // Die neue Ausgabe ist schon gespeichert, das lässt sich hier nicht zurückdrehen.
+        zeichne();
+        if (deck.eigen && auchBesitz.checked) await zustand.ladeSammlung();
+        zeigeNeu(neu);
+        return true;
+      },
+    });
+  };
+  const zeigeImDeck = (k) => zeigeDetail(k.karte, { druck: k.druck, foil: k.foil, wechsleArtwork: () => wechsleAusgabe(k, true) });
 
   // ---------- linke Seite: Karten ----------
 
@@ -114,14 +127,14 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
   const zeile = (k) => {
     const el = h('div', { class: `deckzeile ${k.fehlt ? 'fehlt' : ''}` },
       zaehler(k),
-      mitVorschau(h('button', { class: 'kartenname', onclick: () => zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }) }, h('span', {}, k.name), gruende.has(k.karte) && h('small', {}, gruende.get(k.karte))), k.druck),
+      mitVorschau(h('button', { class: 'kartenname', onclick: () => zeigeImDeck(k) }, h('span', {}, k.name), gruende.has(k.karte) && h('small', {}, gruende.get(k.karte))), k.druck),
       k.fehlt > 0 ? h('span', { class: 'marke warn', title: tr`Davon besitzt du ${k.besitz}` }, tr`fehlt ${k.fehlt}× · ${euro(k.preis)}`) : k.woanders > 0 && k.besitz - k.woanders < k.anzahl ? h('span', { class: 'marke', title: tr`Steckt in: ${k.orte.join(', ')}` }, k.orte.length === 1 ? tr`in „${k.orte[0]}“` : tr`in ${k.orte.length} Decks`) : null,
       h('button', { class: `ausgabe ${k.foil !== 'normal' ? 'foiltext' : ''}`, title: tr`${k.setName}, Nr. ${k.nr}\nEdition, Artwork oder Foil ändern`, onclick: () => wechsleAusgabe(k) }, `${k.set.toUpperCase()}${k.foil === 'normal' ? '' : k.foil === 'foil' ? ' Foil' : ' Etched'}`),
       mana(k.kosten),
       zonenwahl(k));
     return el;
   };
-  const kachel = (k) => h('div', { class: 'deckkachel' }, mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck: k.druck, foil: k.foil }); } },
+  const kachel = (k) => h('div', { class: 'deckkachel' }, mitVorschau(h('button', { class: `karte ${k.fehlt ? 'fehlt' : ''} ${k.foil !== 'normal' ? 'foil' : ''}`, 'aria-label': k.name, onclick: () => { verbergeVorschau(); zeigeImDeck(k); } },
     h('span', { class: 'bild' }, kartenbild(k.druck, k.name),
       k.fehlt > 0 ? h('span', { class: 'foilmarke warn' }, tr('fehlt')) : k.foil !== 'normal' && h('span', { class: 'foilmarke' }, k.foil === 'foil' ? 'Foil' : 'Etched'))), k.druck), h('div', { class: 'unterbild' }, zaehler(k), zonenwahl(k)));
   const zonen = () => {
@@ -310,7 +323,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     const imDeck = deck.karten.find((x) => x.karte === k.karte && x.zone !== 'vielleicht');
     const { druck } = imDeck ?? k;
     return mitVorschau(h('button', { class: `karte ${imDeck ? '' : 'fremd'}`, 'aria-label': tr`${k.name} ansehen`, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck }); } },
-      h('span', { class: 'bild' }, kartenbild(druck, k.name)), h('small', {}, k.name), !imDeck && h('small', { class: 'warn' }, tr('nicht mehr im Deck'))), druck);
+      h('span', { class: 'bild' }, kartenbild(druck, k.name)), h('small', { title: k.name }, k.deutsch ?? k.name), !imDeck && h('small', { class: 'warn' }, tr('nicht mehr im Deck'))), druck);
   };
   /** Sucht die Combos des aktuellen Stands. Läuft im Hintergrund, damit das Deck sofort da ist. */
   const neuesteKombos = nurLetzte();
@@ -333,13 +346,16 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
   };
   const ladeKombosBald = verzoegert(ladeKombos, 1200);
 
+  const ablauf = (text) => h('ol', {}, text.split('\n').filter((t) => t.trim()).map((t) => h('li', {}, regeltext(t))));
   const komboListe = () => (komboFehler
     ? h('div', {}, h('p', {}, tr('Die Combos ließen sich nicht abrufen.')), h('p', { class: 'leise' }, komboFehler), h('button', { onclick: () => { ladeKombos(); zeichneRechts(); } }, tr('Noch einmal versuchen')))
     : kombos === null ? h('p', { class: 'leise' }, tr('Combos werden gesucht …'))
     : kombos.length
     ? h('ul', { class: 'kombos' }, kombos.map((k) => h('li', {},
       h('div', { class: 'kombokarten' }, k.karten.map(komboKarte)), k.weitere.length > 0 && h('small', {}, tr`dazu: ${k.weitere.join(', ')}`),
-      h('p', {}, k.ergebnis.join(', ')), h('details', {}, h('summary', {}, tr('Ablauf (englisch)')), k.text.split('\n').map((t) => h('p', {}, t))))))
+      h('p', {}, k.ergebnis.join(' · ')), h('details', {}, h('summary', {}, tr('Ablauf')), ablauf(k.text),
+        k.offen > 0 && h('p', { class: 'leise' }, tr('Ein paar Schritte gibt es bisher nur auf Englisch.')),
+        k.original && k.original !== k.text && h('details', {}, h('summary', {}, tr('Englisches Original')), ablauf(k.original))))))
     : h('p', { class: 'leise' }, tr('In diesem Deck steckt keine bekannte Combo.')));
 
   const rechtsInhalt = h('div', { class: 'reiterinhalt' });

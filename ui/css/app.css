@@ -346,7 +346,10 @@ button:disabled:hover { border-color: var(--linie); }
 .aktion { display: grid; gap: 6px; justify-items: end; font-variant-numeric: tabular-nums; font-size: 14px; }
 .aktion button { padding: 3px 10px; }
 .kombo { font-size: 13px; color: var(--warn); }
-.kombos li { padding: 10px 0; border-bottom: 1px solid var(--linie); }
+.kombos > li { padding: 10px 0; border-bottom: 1px solid var(--linie); }
+.kombos ol { margin: 0 0 8px; padding-left: 24px; }
+.kombos ol p { margin: 0 0 5px; }
+.kombos details details { margin: 4px 0 8px; }
 .kombos p { font-size: 14px; }
 .kombokarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-bottom: 8px; }
 .kombokarten .karte { contain-intrinsic-size: auto 180px; }
@@ -520,6 +523,9 @@ dialog[open] { animation: auf 0.18s ease-out; }
 dialog header { display: flex; justify-content: space-between; align-items: center; padding: 16px 12px 12px 22px; }
 dialog .inhalt { padding: 4px 22px 22px; display: grid; gap: 14px; overflow: hidden auto; }
 dialog .inhalt li { padding: 3px 0; }
+dialog .sicherungen { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border-block: 1px solid var(--linie); }
+dialog .sicherungen li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 9px 4px; }
+dialog .sicherungen li + li { border-top: 1px solid var(--linie); }
 .hinzufuegen { display: grid; grid-template-columns: 340px minmax(0, 1fr); height: 68vh; border-top: 1px solid var(--linie); }
 .hinzufuegen .suche { display: flex; flex-direction: column; border-right: 1px solid var(--linie); padding: 16px; gap: 10px; min-height: 0; }
 .hinzufuegen .treffer { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; display: grid; align-content: start; }
@@ -536,7 +542,8 @@ dialog .inhalt li { padding: 3px 0; }
 .angaben .feld > span { font-size: 12px; color: var(--leise); }
 .angaben > p.teilung { flex: 0 0 100%; max-width: none; margin: 0; font-size: 13px; color: var(--leise); }
 .angaben > button.haupt { align-self: end; }
-.druckgitter[hidden] { display: none; }
+.druckgitter[hidden], .druckgitter > [hidden] { display: none; }
+.druckfilter { width: 100%; margin: 4px 0 10px; }
 .forgehilfe ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
 .forgehilfe p[hidden] { display: none; }
 .exemplarkopf { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -552,6 +559,16 @@ dialog .inhalt li { padding: 3px 0; }
 .exemplar .teilung { margin: 0; max-width: 62ch; font-size: 13px; color: var(--leise); }
 .exemplar .aktionen { justify-content: flex-end; border-top: 1px solid var(--linie); padding-top: 16px; }
 .druckgitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+/* Exemplar ändern: Angaben und „Übernehmen“ bleiben oben stehen, nur die Editionen darunter scrollen. */
+.drucke:has(> .bearbeiten) { display: flex; min-height: 0; overflow: hidden; padding-bottom: 0; }
+.druckwahl.bearbeiten { flex: 1; display: flex; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
+.bearbeiten .exemplarkopf { flex: none; padding-bottom: 16px; }
+.bearbeiten .druckgitter { min-height: 0; overflow: hidden auto; padding: 14px 6px 20px 2px; border-top: 1px solid var(--linie); }
+.bearbeiten:has(.druckgitter:not([hidden])) .exemplarkopf { grid-template-columns: 150px minmax(0, 1fr); gap: 22px; }
+.bearbeiten:has(.druckgitter:not([hidden])) .exemplar { gap: 12px; }
+.bearbeiten:has(.druckgitter:not([hidden])) .felder { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bearbeiten:has(.druckgitter:not([hidden])) .aktionen { padding-top: 12px; }
+@media (max-height: 520px) { .drucke:has(> .bearbeiten), .bearbeiten .druckgitter { overflow: hidden auto; } .druckwahl.bearbeiten { flex: 1 0 auto; } }
 .druck { align-self: start; background: none; padding: 5px; border: 2px solid transparent; }
 .druck img { width: 100%; aspect-ratio: 63 / 88; border-radius: 5px; display: block; }
 .druck[aria-pressed='true'] { border-color: var(--akzent); background: var(--flaeche2); }
@@ -563,7 +580,7 @@ dialog .inhalt li { padding: 3px 0; }
 /* Testspiel: füllt das ganze Fenster neben der Navigation */
 #inhalt:has(> .testspiel) { overflow: hidden; padding: 0; scrollbar-gutter: auto; }
 .spielfeld { background: radial-gradient(ellipse at 50% 45%, #1d3f45, #11262a 60%, #0b181b); box-shadow: inset 0 0 60px #0009; }
-.testspiel { --kb: clamp(66px, 11vh, 124px); height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 250px; }
+.testspiel { --kb: clamp(66px, 11vh, 124px); height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 190px; }
 .spielkopf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 7px 16px; border-bottom: 1px solid var(--linie); background: var(--flaeche); }
 .spielkopf button { padding: 3px 10px; font-size: 14px; }
 .spielkopf .knoepfe { margin-left: auto; align-items: center; gap: 8px 14px; font-size: 14px; }
@@ -659,9 +676,38 @@ dialog kbd { min-width: 26px; padding: 1px 7px; border: 1px solid var(--leise); 
 .ablageplatz { position: relative; }
 .ablageplatz .mehr { position: absolute; top: 4px; right: 4px; padding: 0 7px; background: #0b1213; }
 .spielseite { border-left: 1px solid var(--linie); padding: 12px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; min-height: 0; background: var(--flaeche); }
-.spielvorschau { min-height: 315px; }
-.spielvorschau img { width: 100%; border-radius: 4.7% / 3.4%; display: block; }
+/* Große Karte in der Mitte. Sie nimmt keine Mausklicks an, die Karten darunter bleiben bedienbar. */
+.spielvorschau { position: fixed; z-index: 15; width: calc(var(--gross, 1) * min(72vh * 63 / 88, 46vw, 488px)); display: grid; pointer-events: none; filter: drop-shadow(0 18px 30px #000c); animation: auf 0.12s ease-out; }
+.spielvorschau[hidden] { display: none; }
+.spielvorschau > * { grid-area: 1 / 1; }
+.spielvorschau img { width: 100%; aspect-ratio: 63 / 88; border-radius: 4.7% / 3.4%; display: block; }
+.spielvorschau .tokentext { background: var(--flaeche); font-size: max(11px, 18px * var(--gross, 1)); }
+/* Stream-Fenster: dieselbe Fläche ohne Bedienung. Kein Mauszeiger, falls er beim Aufnehmen darüberliegt. */
+.stream { display: block; overflow: hidden; }
+.stream #tisch, .stream #tisch * { cursor: default; }
+.stream .testspiel { grid-template-columns: minmax(0, 1fr) 220px; }
+.stream .spielkopf { gap: 6px 26px; padding: 11px 20px; min-height: 52px; }
+.stream .spieltitel { max-width: 420px; font: 600 20px/1.2 var(--schrift); }
+.stream .zaehler output { font-size: 26px; min-width: 0; }
+.streamzug { margin-left: auto; font: 600 22px/1 var(--zahl); }
+.stream .spielseite { grid-template-rows: auto minmax(0, 1fr); }
+.stream .spielfeld, .stream .spielverlauf { overflow: hidden; }
+.stream .spielkarte { cursor: default; }
+.stream .spielhand .spielkarte:hover { transform: none; }
+.stream .vorratsstueck > strong { width: auto; font-weight: 500; font-size: 13px; }
+.streamhand { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 12px; text-align: center; color: var(--leise); }
+.streamhand .spielhand { --kb: clamp(58px, 9.4vh, 104px); }
+.streampause { height: 100vh; display: grid; place-content: center; justify-items: center; gap: 10px; }
+.streampause p { color: var(--leise); }
+.spielkopf button.an { border-color: var(--akzent); color: var(--akzent); }
+/* Hier landet die gezogene Handkarte. */
+.spielhand .davor::before, .spielhand .dahinter::after { content: ''; position: absolute; z-index: 3; top: 0; bottom: 0; left: -4px; width: 4px; border-radius: 2px; background: var(--akzent); pointer-events: none; }
+.spielhand .dahinter::after { left: calc(var(--kb) + 1px); }
 .tokentext { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--linie); border-radius: var(--radius); }
+.groessenwahl { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); font-size: 13px; }
+.groessenwahl span { display: flex; justify-content: space-between; }
+.groessenwahl output { color: var(--leise); font-variant-numeric: tabular-nums; }
+.groessenwahl input { width: 100%; margin: 0; accent-color: var(--akzent); cursor: pointer; }
 .spielverlauf { margin: 0; padding: 0; list-style: none; overflow-y: auto; font-size: 13px; color: var(--leise); }
 .spielverlauf li { padding: 2px 0; }
 .spielverlauf .zug { color: var(--text); font-weight: 600; border-bottom: 1px solid var(--linie); margin-bottom: 4px; }
@@ -692,15 +738,39 @@ dialog form.knoepfe input[type='text'] { flex: 1 1 150px; min-width: 0; }
 .ansehen img { width: 100%; border-radius: 6px; }
 
 @media (max-width: 1280px) {
-  .testspiel { grid-template-columns: minmax(0, 1fr) 200px; }
+  .testspiel { grid-template-columns: minmax(0, 1fr) 170px; }
   .spielleiste { gap: 5px 12px; padding: 5px 10px; }
   .spielleiste button { padding: 4px 6px; font-size: 13px; }
   .spielleiste .manafeld button { padding: 0; }
   .spielleiste > .knoepfe { gap: 4px; }
   .testspiel kbd { margin-left: 4px; }
-  .spielvorschau { min-height: 246px; }
   .archetypen li { grid-template-columns: 208px minmax(0, 1fr) auto; }
   .archetypen .deckung { grid-column: 2; grid-row: 2; }
   .deckflaeche { grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .aufdecken .wende { animation: none !important; } * { transition: none !important; animation-duration: 2.4s !important; } }
+
+/* Karten mit dem Handy scannen */
+.scannen { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; flex: 1; height: 660px; }
+.verbinden { padding: 4px 22px 22px; display: grid; gap: 14px; align-content: start; overflow: hidden auto; font-size: 14px; }
+.verbinden .qr { background: #fff; border-radius: var(--radius); padding: 4px; transition: opacity 0.3s; }
+.verbinden .qr svg { display: block; width: 100%; }
+.verbinden.verbunden .qr { opacity: 0.25; }
+.verbinden.verbunden .qr:hover { opacity: 1; }
+.verbinden ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.verbinden summary { cursor: pointer; color: var(--leise); }
+.verbinden details p { margin-top: 8px; }
+.scanadresse { font: 13px/1.4 Consolas, monospace; overflow-wrap: anywhere; user-select: text; }
+.gescannt { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; border-left: 1px solid var(--linie); }
+.scanstatus { padding: 4px 22px 12px; }
+.scanliste { overflow: hidden auto; border-top: 1px solid var(--linie); }
+.scanliste li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 22px; border-bottom: 1px solid var(--linie); }
+.scanliste li.leer { display: block; padding: 26px 22px; border: 0; }
+.scanliste img { width: 52px; border-radius: 3px; display: block; }
+.scanliste span { font-size: 14px; }
+.scanliste strong { display: block; line-height: 1.3; }
+.scanknoepfe { display: flex; align-items: center; gap: 8px; }
+.scanmenge { display: inline-flex; align-items: center; gap: 6px; }
+.scanmenge b { min-width: 20px; text-align: center; font-family: var(--zahl); }
+.scanknoepfe .pruefen { border-color: var(--warn); color: var(--warn); }
+.gescannt > .knoepfe { justify-content: end; padding: 14px 22px; border-top: 1px solid var(--linie); }

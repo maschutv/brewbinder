@@ -303,3 +303,70 @@ test('Frei hinlegen: Platz bleibt, beim Verlassen des Feldes vergessen; Aura kom
   s.bewege(uid, 'hand');
   assert.equal(s.finde(uid).o.pos, null);
 });
+
+test('Hand sortieren: Karte einstecken, zurücknehmen, vom Feld an eine bestimmte Stelle', async () => {
+  const s = await spiel([imDeck(wald, 20), imDeck(elf, 10)]);
+  const lage = () => s.stand.hand.map((o) => o.uid);
+  const [a, b, c, ...rest] = lage();
+  assert.equal(s.ordneHand(c, a), true, 'geht schon vor dem Behalten');
+  assert.deepEqual(lage(), [c, a, b, ...rest]);
+  assert.equal(s.ordneHand(c, a), false, 'liegt schon dort');
+  assert.equal(s.ordneHand(rest.at(-1)), false, 'liegt schon ganz rechts');
+  s.ordneHand(c);
+  assert.deepEqual(lage(), [a, b, ...rest, c]);
+  s.zurueck();
+  s.zurueck();
+  assert.deepEqual(lage(), [a, b, c, ...rest]);
+  s.behalte();
+  s.bewege(a, 'feld');
+  s.bewege(a, 'hand', { vor: c });
+  assert.deepEqual(lage().slice(0, 3), [b, a, c]);
+  const vorher = lage();
+  s.ziehe();
+  assert.deepEqual(lage().slice(0, -1), vorher, 'neue Karten kommen rechts dazu');
+});
+
+test('Zuschauersicht: Hand, Bibliothek und Verdecktes verraten nirgends einen Namen oder ein Bild', async () => {
+  const { zuschauersicht, offeneKarte } = await import('../ui/js/spielsicht.js');
+  const namen = Array.from({ length: 30 }, (_, i) => `Geheim${i}x`);
+  const s = await spiel([...namen.map((n) => imDeck(karte(n, { id: `bild-${n}`, typ: 'Artifact — Saga', loy: '4' }))), imDeck(chef, 1, 'kommandeur')], { kommandeurformat: true });
+  const sicht = () => zuschauersicht(s, { name: 'Deck', tokens: [], verlaufstext: (e) => `${e.art} ${e.name ?? 'eine Karte'}` });
+  const verraten = () => {
+    const text = JSON.stringify(sicht());
+    return namen.filter((n) => text.includes(n));
+  };
+  const nimm = () => s.stand.hand[0];
+  assert.equal(sicht().hand, 7);
+  s.mulligan();
+  assert.deepEqual(verraten(), []);
+  s.behalte();
+  assert.deepEqual(verraten(), []);
+  // Hand und Bibliothek untereinander: Die Zuschauer erfahren nur, dass sich etwas bewegt hat.
+  s.bewege(nimm().uid, 'bibliothek');
+  s.bewege(s.stand.bibliothek[5].uid, 'hand');
+  s.bewege(nimm().uid, 'bibliothek', { unten: true });
+  s.ordneHand(nimm().uid, null);
+  assert.deepEqual(verraten(), []);
+  assert.ok(sicht().verlauf.some((e) => e.text === 'bewege eine Karte'));
+  assert.ok(s.stand.verlauf.some((e) => e.art === 'bewege' && namen.includes(e.name))); // der eigene Verlauf nennt sie
+  assert.equal(offeneKarte(s, nimm()), null);
+  assert.equal(offeneKarte(s, s.stand.bibliothek[0]), null);
+  // Verdeckt aufs Feld und wieder auf die Hand; weder Reihe noch Marken verraten den Typ.
+  const m = nimm();
+  s.bewege(m.uid, 'feld', { verdeckt: true });
+  s.naechsterZug();
+  assert.deepEqual(verraten(), []);
+  assert.deepEqual([sicht().feld.Creature.length, sicht().feld.Creature[0].karte, sicht().feld.Creature[0].marken], [1, null, []]);
+  s.bewege(m.uid, 'hand');
+  assert.deepEqual(verraten(), []);
+  // Offene Karten sind zu sehen, auch wenn sie danach auf die Hand gehen.
+  const o = nimm();
+  const { name } = s.seite(o);
+  s.bewege(o.uid, 'friedhof');
+  assert.deepEqual([sicht().friedhof.oben.name, sicht().friedhof.oben.druck], [name, `bild-${name}`]);
+  assert.deepEqual(verraten(), [name]);
+  s.bewege(o.uid, 'hand');
+  assert.ok(sicht().verlauf.some((e) => e.text === `bewege ${name}`));
+  assert.equal(sicht().friedhof.oben, null);
+  assert.equal(sicht().kommando[0].karte.name, 'Chef');
+});

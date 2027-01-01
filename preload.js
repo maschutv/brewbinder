@@ -18,6 +18,20 @@ contextBridge.exposeInMainWorld('mtg', {
   drucken: (ziel, papier, titel) => rufe('drucken', ziel, papier, titel),
   programm: () => rufe('programm'),
   forge: (aktion, ...args) => rufe('forge', aktion, ...args),
+  sicherungen: (aktion, ...args) => rufe('sicherungen', aktion, ...args),
+  handyscan: (aktion, ...args) => rufe('handyscan', aktion, ...args),
+  beiHandyscan: (fn) => {
+    ipcRenderer.on('ereignis', (_e, m) => {
+      if (m.ereignis === 'handyscan') fn(m.stand);
+    });
+  },
+  stream: (aktion, ...args) => rufe('stream', aktion, ...args),
+  beiStream: (fn) => {
+    ipcRenderer.on('ereignis', (_e, m) => {
+      if (m.ereignis === 'stream') fn(m.offen);
+    });
+    rufe('stream', 'offen').then((offen) => offen && fn(true));
+  },
   sprache: () => rufe('sprache'),
   setzeSprache: (s) => rufe('sprache-setzen', s),
   kopieren: (text) => rufe('kopieren', text),

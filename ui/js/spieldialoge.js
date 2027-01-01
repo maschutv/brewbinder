@@ -2,6 +2,7 @@
 
 import { tr } from './sprache.js';
 import { mtg, h, setze, kartenbild, regeltext, auswahl, dialog, versuche } from './basis.js';
+import { bildseite } from './spielsicht.js';
 
 export const ZONENNAME = { bibliothek: tr('Bibliothek'), hand: tr('Hand'), feld: tr('Spielfeld'), friedhof: tr('Friedhof'), exil: tr('Exil'), kommando: tr('Kommandozone') };
 export const MARKEN = ['+1/+1', '-1/-1', 'Loyalty', 'Lore', 'Charge', 'Stun', 'Shield', 'Oil', 'Time', 'Finality'];
@@ -21,6 +22,7 @@ export function tastenDialog() {
       [['P'], tr('Mana-Pool leeren')], [['F'], tr('Bibliothek durchsuchen')], [['S'], tr('Bibliothek mischen')], [['Z'], tr('Rückgängig')], [['?'], tr('Diese Übersicht')],
     ])),
     h('section', { class: 'ganz' }, h('h3', {}, tr('Mit der Maus')), h('p', {}, tr('Ein Klick spielt eine Handkarte aus oder tappt eine Karte auf dem Spielfeld. Tappst du eine Manaquelle, kommt ihr Mana in den Pool; noch ein Klick nimmt es zurück. Ein Rechtsklick zeigt alle Aktionen, und Karten lassen sich in jede Zone ziehen.')),
+      h('p', {}, tr('Handkarten sortierst du, indem du sie auf der Hand nach links oder rechts ziehst. Bleibt die Maus kurz auf einer Karte, erscheint sie groß in der Mitte.')),
       h('p', {}, tr('Auf dem Spielfeld kannst du jede Karte dorthin ziehen, wo du sie haben willst. Ziehst du Ausrüstung oder eine Aura auf eine Kreatur, wird sie angelegt. Treasure, Clue und Ähnliches sammeln sich rechts am Rand; zieh ein Stück aufs Spielfeld, um es als einzelne Karte zu benutzen.')),
       h('p', {}, tr('Beim Ausspielen wird zuerst Mana aus dem Pool genommen, dann werden passende Quellen getappt. Karten, für die dein Mana reicht, leuchten.')))), { breit: true });
 }
@@ -41,18 +43,31 @@ export function frageZahl(titel, knopf, { wert = 1, min = 1, max = 99 } = {}) {
   });
 }
 
+/** Zeigt die große Karte in der Mitte. Die kleine an der Stelle bleibt sichtbar: Von unten aus rückt das Bild nach oben, auf dem Feld zur Seite. */
+export function platziereGross(gross, stelle) {
+  gross.hidden = false;
+  const k = stelle.getBoundingClientRect();
+  const [b, hoch] = [gross.offsetWidth, gross.offsetHeight];
+  let x = (innerWidth - b) / 2;
+  let y = (innerHeight - hoch) / 2;
+  const verdeckt = () => x < k.right + 10 && x + b > k.left - 10 && y < k.bottom && y + hoch > k.top - 10;
+  if (verdeckt() && k.top - hoch - 12 >= 6) y = k.top - hoch - 12;
+  if (verdeckt()) x = k.left + k.width / 2 < innerWidth / 2 ? Math.min(k.right + 14, innerWidth - b - 6) : Math.max(6, k.left - b - 14);
+  gross.style.left = `${Math.round(x)}px`;
+  gross.style.top = `${Math.round(y)}px`;
+}
+
 /** Kartenbilder eines Spiels. Nur Tokens, die es nicht gedruckt gibt, werden gezeichnet. */
 export function kartenansicht(spiel) {
-  const rueckseite = (k, seite) => (k.rueckseite || (k.rueck && seite) ? 'back' : 'front');
   const bildVon = (o, seite = o.seite) => {
     const k = spiel.karte(o);
-    if (k.druck) return kartenbild(k.druck, spiel.seite(o, seite).name, { seite: rueckseite(k, seite), sofort: true });
+    if (k.druck) return kartenbild(k.druck, spiel.seite(o, seite).name, { seite: bildseite(k, seite), sofort: true });
     return h('span', { class: `tokenbild ${k.farben?.length > 1 ? 'mehrfarbig' : `farbe-${k.farben || 'C'}`}` }, h('strong', {}, k.name), h('small', {}, k.text || 'Token'));
   };
   const grossbild = (o, seite = o.seite) => {
     const k = spiel.karte(o);
     const f = spiel.seite(o, seite);
-    if (k.druck) return kartenbild(k.druck, f.name, { groesse: 'display', seite: rueckseite(k, seite), sofort: true });
+    if (k.druck) return kartenbild(k.druck, f.name, { groesse: 'display', seite: bildseite(k, seite), sofort: true });
     return h('div', { class: 'tokentext' }, h('strong', {}, f.name), h('small', {}, f.typ), regeltext(f.text ?? ''), spiel.werte(o) && h('strong', {}, spiel.werte(o).join('/')));
   };
   return { bildVon, grossbild };

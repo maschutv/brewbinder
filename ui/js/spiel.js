@@ -1,9 +1,10 @@
 // Testspiel: ein Deck allein durchspielen. Der Spielstand steht in spielkern.js, hier geht es um Anzeige und Bedienung.
 
 import { tr } from './sprache.js';
-import { mtg, h, setze, kartenbild, symbol, melde, versuche, mehrzahl, bestaetige } from './basis.js';
+import { mtg, h, setze, kartenbild, symbol, melde, versuche, mehrzahl, bestaetige, dialog } from './basis.js';
 import { Testspiel } from './spielkern.js';
-import { MARKEN, ZONENNAME, frageZahl, kartenansicht, markenDialog, kreaturDialog, tokenDialog, zonenDialog, ansehenDialog, tastenDialog, taste } from './spieldialoge.js';
+import { beschriftung, offeneKarte, ordneFeld, ordneVorrat, zuschauersicht } from './spielsicht.js';
+import { MARKEN, ZONENNAME, frageZahl, kartenansicht, platziereGross, markenDialog, kreaturDialog, tokenDialog, zonenDialog, ansehenDialog, tastenDialog, taste } from './spieldialoge.js';
 import { zustand } from './zustand.js';
 
 const LEBEN = { commander: 40, predh: 40, paupercommander: 30, brawl: 25, competitivebrawl: 25, standardbrawl: 25, tlr: 25 };
@@ -13,13 +14,41 @@ const MEHRSPIELER = ['commander', 'predh', 'paupercommander', 'brawl', 'standard
 /** Das letzte Testspiel bleibt erhalten, solange das Deck unverändert ist. */
 let letztes = null;
 
+/** Das Fenster für Zuschauer. gemeldet: wird aufgerufen, wenn es auf- oder zugeht */
+const stream = { offen: false, gezeigt: false, gemeldet: () => {} };
+mtg.beiStream((offen) => {
+  const zu = stream.offen && !offen;
+  stream.offen = offen;
+  stream.gezeigt = false;
+  stream.gemeldet();
+  if (zu) melde(tr('Das Stream-Fenster ist zu. Zur Sicherheit bleibt dieses Fenster in Aufnahmen unsichtbar, bis du Brewbinder neu startest.'));
+});
+function zeigeImStream(was) {
+  if (!stream.offen || (!was && !stream.gezeigt)) return;
+  stream.gezeigt = Boolean(was);
+  mtg.stream('zeige', was);
+}
+async function schalteStream() {
+  if (stream.offen) return versuche(() => mtg.stream('schliessen'));
+  if (!(await versuche(() => mtg.stream('oeffnen')))) return undefined;
+  if (localStorage.getItem('streamhinweis')) return melde(tr('Das Stream-Fenster ist offen. Dieses Fenster hier ist in Aufnahmen jetzt unsichtbar.'), 'gut');
+  const d = dialog(tr('Das Stream-Fenster ist offen'), h('div', { class: 'inhalt' },
+    h('p', {}, tr('Es zeigt den Zuschauern dein Spiel, aber deine Handkarten nur von hinten. Du spielst hier im Hauptfenster ganz normal weiter.')),
+    h('ol', {}, h('li', {}, tr('Füge in OBS eine „Fensteraufnahme“ hinzu und wähle „Brewbinder Stream“.')),
+      h('li', {}, tr('Lass das Stream-Fenster offen. Es darf hinter anderen Fenstern liegen.')),
+      h('li', {}, tr('Schau vor dem ersten Stream kurz in die OBS-Vorschau, ob wirklich das richtige Fenster zu sehen ist.'))),
+    h('p', { class: 'leise' }, tr('Damit deine Karten nicht aus Versehen im Stream landen, ist dieses Hauptfenster jetzt in Aufnahmen und Screenshots unsichtbar. Das bleibt so, bis du Brewbinder neu startest.')),
+    h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => d.zu() }, tr('Verstanden')))), { beimSchliessen: () => localStorage.setItem('streamhinweis', '1') });
+  return undefined;
+}
+
 const kartenzahl = (n) => mehrzahl(n, tr('Karte'), tr('Karten'));
 const VERLAUFSTEXT = {
   zug: (e) => tr`Zug ${e.zug}`,
   mulligan: () => 'Mulligan',
   ziehe: (e) => tr`${kartenzahl(e.n)} gezogen`,
   spiele: (e) => tr`${e.name} gespielt`,
-  bewege: (e) => (e.ziel ? `${e.name} → ${ZONENNAME[e.ziel]}` : tr`${e.name} entfernt`),
+  bewege: (e) => (e.ziel ? `${e.name ?? kartenzahl(1)} → ${ZONENNAME[e.ziel]}` : tr`${e.name} entfernt`),
   token: (e) => tr`${e.n}× ${e.name} erzeugt`,
   einsatz: (e) => tr`${e.name} geopfert`,
   mische: () => tr('Bibliothek gemischt'),
@@ -39,7 +68,7 @@ export async function zeigeSpiel(ziel, deckId) {
   const knoten = new Map();
   const gewaehlt = new Set(); // Karten, die nach dem Mulligan unter die Bibliothek sollen
   let anlegen = null; // uid der Ausrüstung oder Aura, für die gerade eine Kreatur gesucht wird
-  let vorschau = null;
+  let gezogen = null; // uid der Karte, die gerade gezogen wird
   let menuetasten = new Map(); // Taste → Aktion, solange ein Menü offen ist
   let poolVorher = {};
   let griff = { x: 0, y: 0 }; // Abstand der Maus zur Kartenmitte beim Ziehen
@@ -59,12 +88,31 @@ export async function zeigeSpiel(ziel, deckId) {
   const knoepfe = h('div', { class: 'knoepfe' });
   const hand = h('section', { class: 'spielhand', 'aria-label': ZONENNAME.hand });
   const stapel = h('section', { class: 'spielstapel' });
-  const gross = h('div', { class: 'spielvorschau' });
+  const gross = h('div', { class: 'spielvorschau', 'aria-hidden': 'true', hidden: true });
+  // Wie groß die Karte erscheint, die beim Darüberfahren in der Mitte aufgeht. Bleibt für alle Spiele gemerkt.
+  const GROESSE = { min: 35, max: 100, normal: 70 };
+  const gemerkt = Number(localStorage.getItem('spielkartengroesse'));
+  const regler = h('input', { type: 'range', min: GROESSE.min, max: GROESSE.max, step: 5, value: gemerkt >= GROESSE.min && gemerkt <= GROESSE.max ? gemerkt : GROESSE.normal, oninput: () => {
+    localStorage.setItem('spielkartengroesse', regler.value);
+    stelleGroesse();
+    const o = spiel.stand.hand[0] ?? spiel.stand.feld[0] ?? spiel.stand.kommando?.[0];
+    if (!o) return;
+    clearTimeout(warten);
+    zeigeGross({ stelle: regler, o });
+    warten = setTimeout(versteckeGross, 1500);
+  } });
+  const prozent = h('output', {});
+  const stelleGroesse = () => {
+    gross.style.setProperty('--gross', regler.value / 100);
+    setze(prozent, `${regler.value} %`);
+  };
+  stelleGroesse();
+  const groessenwahl = h('label', { class: 'groessenwahl', title: tr('So groß erscheint eine Karte, wenn du mit der Maus auf ihr stehen bleibst.') }, h('span', {}, tr('Große Karte'), prozent), regler);
   const verlauf = h('ol', { class: 'spielverlauf' });
   const menue = h('div', { class: 'spielmenue', popover: 'auto', role: 'menu' });
   const el = h('div', { class: 'testspiel' }, kopf,
     h('div', { class: 'tisch' }, h('div', { class: 'feldrahmen' }, feld, aufraeumen, vorrat), h('div', { class: 'spielleiste' }, pool, hinweis, knoepfe), h('div', { class: 'unten' }, stapel, hand)),
-    h('aside', { class: 'spielseite' }, gross, h('h3', {}, tr('Verlauf')), verlauf), menue);
+    h('aside', { class: 'spielseite' }, groessenwahl, h('h3', {}, tr('Verlauf')), verlauf), gross, menue);
 
   // ---------- Aktionen ----------
 
@@ -88,7 +136,6 @@ export async function zeigeSpiel(ziel, deckId) {
     spiel.neu();
     gewaehlt.clear();
     anlegen = null;
-    vorschau = null;
     knoten.clear();
     vorratsknoten.clear();
     zeichne();
@@ -110,7 +157,6 @@ export async function zeigeSpiel(ziel, deckId) {
     }
     if (f.ritual) fliege(f.ritual, hand);
     if (weiteresLand) melde(tr('Das ist nicht dein erstes Land in diesem Zug.'));
-    vorschau = { o, seite }; // Spontanzauber und Hexereien liegen schon im Friedhof, ihr Text bleibt so lesbar.
     zeichne();
   }
   const spieleAus = (uid, anker, ort) => {
@@ -215,6 +261,7 @@ export async function zeigeSpiel(ziel, deckId) {
     ausser !== 'hand' && [tr('Auf die Hand'), () => bewege(uid, 'hand'), 'H'],
     ausser !== 'feld' && [tr('Aufs Spielfeld'), () => bewege(uid, 'feld')],
     ausser !== 'feld' && [tr('Getappt aufs Spielfeld'), () => bewege(uid, 'feld', { getappt: true })],
+    ausser !== 'feld' && [tr('Verdeckt aufs Spielfeld'), () => bewege(uid, 'feld', { verdeckt: true })],
     ausser !== 'friedhof' && [tr('In den Friedhof'), () => bewege(uid, 'friedhof'), 'G'],
     ausser !== 'exil' && [tr('Ins Exil'), () => bewege(uid, 'exil'), 'X'],
     [tr('Oben auf die Bibliothek'), () => bewege(uid, 'bibliothek')],
@@ -279,7 +326,57 @@ export async function zeigeSpiel(ziel, deckId) {
 
   // ---------- Anzeige ----------
 
-  const zeigeVorschau = () => setze(gross, vorschau ? grossbild(vorschau.o, vorschau.seite) : h('p', { class: 'leise' }, tr('Fahre mit der Maus über eine Karte, um sie groß zu sehen.')));
+  // Große Karte in der Mitte, sobald die Maus kurz auf einer Karte ruht. Nach einem Klick oder einer Taste bleibt sie weg,
+  // bis die Maus auf eine andere Karte kommt, sonst läge sie beim Spielen im Weg.
+  let unterMaus = null; // Element der Karte unter der Maus
+  let warten = 0;
+  const versteckeGross = () => {
+    clearTimeout(warten);
+    gross.hidden = true;
+    zeigeImStream(null);
+  };
+  function kartenstelle(ziel) {
+    const stelle = ziel.closest?.('[data-uid], .ablage[data-zone]');
+    if (!stelle) return null;
+    if (stelle.dataset.zone) {
+      const o = ['friedhof', 'exil'].includes(stelle.dataset.zone) && spiel.stand[stelle.dataset.zone].at(-1);
+      return o ? { stelle, o, name: stelle.dataset.zone } : null;
+    }
+    const o = spiel.finde(Number(stelle.dataset.uid))?.o ?? (stelle.dataset.token && { token: daten.tokens.find((t) => t.name === stelle.dataset.token), seite: 0, marken: {} });
+    return o && spiel.karte(o) ? { stelle, o, name: stelle.dataset.uid || stelle.dataset.token } : null;
+  }
+  function zeigeGross({ stelle, o }) {
+    if (!stelle.isConnected) return;
+    const gedruckt = Boolean(spiel.karte(o).druck);
+    setze(gross, gedruckt && bildVon(o), grossbild(o)); // Das kleine Bild ist schon da und füllt die Zeit, bis das große geladen ist.
+    platziereGross(gross, stelle);
+    if (!stream.offen || stelle === regler) return;
+    const karte = offeneKarte(spiel, o);
+    zeigeImStream(karte && { karte, uid: o.uid ?? null, stelle: stelle.dataset.zone ?? stelle.dataset.token ?? null, groesse: regler.value / 100 });
+  }
+  el.addEventListener('mousemove', (e) => {
+    // Beim Neuzeichnen meldet der Browser Bewegungen, obwohl die Maus steht.
+    if (!e.movementX && !e.movementY) return;
+    const fund = kartenstelle(e.target);
+    if ((fund?.name ?? null) === unterMaus) return;
+    unterMaus = fund?.name ?? null;
+    clearTimeout(warten);
+    if (!fund) warten = setTimeout(versteckeGross, 90);
+    else if (gross.hidden) warten = setTimeout(zeigeGross, 260, fund);
+    else zeigeGross(fund);
+  });
+  el.addEventListener('mouseleave', () => {
+    unterMaus = null;
+    versteckeGross();
+  });
+  el.addEventListener('pointerdown', versteckeGross);
+  el.addEventListener('focusin', (e) => {
+    if (e.target === regler) return;
+    const fund = e.target.matches(':focus-visible') && kartenstelle(e.target);
+    if (fund) zeigeGross(fund);
+    else versteckeGross();
+  });
+  el.addEventListener('focusout', (e) => e.relatedTarget === regler || versteckeGross());
 
   function beiKlick(uid, knopf) {
     const { zone } = spiel.finde(uid);
@@ -303,10 +400,15 @@ export async function zeigeSpiel(ziel, deckId) {
   }
 
   function ziehen(ev, uid) {
+    versteckeGross();
+    gezogen = uid;
     const r = ev.currentTarget.getBoundingClientRect();
     griff = { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 };
     ev.dataTransfer.setData('text/plain', `karte:${uid}`);
     ev.dataTransfer.effectAllowed = 'move';
+    // Das Bild am Mauszeiger ist ein eigenes Fenster von Windows und wäre in einer Bildschirmaufnahme zu sehen.
+    const ruecken = stream.offen && !offeneKarte(spiel, spiel.finde(uid).o) && stapel.querySelector('.ruecken');
+    if (ruecken) ev.dataTransfer.setDragImage(ruecken, ruecken.offsetWidth / 2, ruecken.offsetHeight / 2);
   }
   const knopfVon = (uid) => {
     const { o } = spiel.finde(uid);
@@ -321,18 +423,12 @@ export async function zeigeSpiel(ziel, deckId) {
     if (e?.schluessel !== schluessel) {
       const { uid } = o;
       const marken = h('span', { class: 'marken' });
-      // Nach „Rückgängig“ gibt es neue Objekte mit gleicher uid, deshalb wird hier immer frisch nachgesehen.
-      const zeige = () => {
-        const jetzt = spiel.finde(uid)?.o;
-        if (!jetzt || (vorschau?.o === jetzt && vorschau.seite === undefined)) return;
-        vorschau = { o: jetzt };
-        zeigeVorschau();
-      };
-      const knopf = h('button', { class: 'spielkarte', draggable: 'true', daten: { uid }, onclick: () => beiKlick(uid, knopf), onmouseenter: zeige, onfocus: zeige, oncontextmenu: (ev) => {
+      const knopf = h('button', { class: 'spielkarte', draggable: 'true', daten: { uid }, onclick: () => beiKlick(uid, knopf), oncontextmenu: (ev) => {
         ev.preventDefault();
         if (spiel.stand.phase === 'spiel') kartenmenue(uid, knopf);
       }, ondragstart: (ev) => {
-        if (spiel.stand.phase !== 'spiel') return ev.preventDefault();
+        // Vor dem Spiel lässt sich nur die Hand sortieren.
+        if (spiel.stand.phase !== 'spiel' && spiel.finde(uid).zone !== 'hand') return ev.preventDefault();
         return ziehen(ev, uid);
       } }, h('span', { class: 'bild' }, o.verdeckt ? h('span', { class: 'ruecken' }) : bildVon(o)), marken);
       e = { schluessel, knopf, marken };
@@ -343,58 +439,41 @@ export async function zeigeSpiel(ziel, deckId) {
     e.knopf.classList.toggle('gewaehlt', gewaehlt.has(o.uid) || anlegen === o.uid);
     const marken = Object.entries(o.marken);
     e.knopf.setAttribute('aria-label', [f.name, o.getappt && tr('getappt'), ...marken.map(([m, n]) => `${n}× ${m}`)].filter(Boolean).join(', '));
-    const werte = !o.verdeckt && (o.token || o.kreatur || o.marken['+1/+1'] || o.marken['-1/-1']) ? spiel.werte(o) : null;
-    setze(e.marken, marken.filter(([m]) => !werte || (m !== '+1/+1' && m !== '-1/-1')).map(([m, n]) => h('span', {}, m === 'Loyalty' ? String(n) : `${n}× ${m}`)), werte && h('span', { class: 'werte' }, werte.join('/')));
+    const text = beschriftung(spiel, o);
+    setze(e.marken, text.marken.map((m) => h('span', {}, m)), text.werte && h('span', { class: 'werte' }, text.werte));
     return e.knopf;
   }
 
   function zeichneFeld() {
-    const { feld: karten } = spiel.stand;
-    const plaetze = { Creature: [], andere: [], Land: [] };
-    const freie = [];
-    const gezeigt = new Set();
-    const daran = (o) => karten.filter((x) => x.an === o.uid && !gezeigt.has(x.uid)).flatMap((x) => {
-      gezeigt.add(x.uid);
-      return [x, ...daran(x)];
-    });
-    for (const o of karten) {
-      if (o.an || spiel.imVorrat(o)) continue;
-      const art = spiel.istTyp(o, 'Creature') ? 'Creature' : spiel.istTyp(o, 'Land') ? 'Land' : 'andere';
-      const zusatz = daran(o);
-      // Angelegte Karten schauen oben unter ihrer Kreatur hervor.
-      const platz = h('div', { class: 'platz' }, zusatz.toReversed().map(kartenknopf), kartenknopf(o));
-      platz.classList.toggle('quer', Boolean(o.getappt));
-      platz.style.setProperty('--angelegt', zusatz.length);
+    // Angelegte Karten schauen oben unter ihrer Kreatur hervor.
+    const platz = ({ o, zusatz }) => {
+      const p = h('div', { class: 'platz' }, zusatz.toReversed().map(kartenknopf), kartenknopf(o));
+      p.classList.toggle('quer', Boolean(o.getappt));
+      p.style.setProperty('--angelegt', zusatz.length);
       if (o.pos) {
-        platz.style.setProperty('--x', `${o.pos.x * 100}%`);
-        platz.style.setProperty('--y', `${o.pos.y * 100}%`);
-        freie.push({ platz, z: o.pos.z });
-      } else plaetze[art].push({ platz, name: spiel.seite(o).name });
-    }
-    // Gleiche Länder liegen nebeneinander, damit man die Farben auf einen Blick zählt.
-    plaetze.Land.sort((a, b) => a.name.localeCompare(b.name));
-    for (const [art, reihe] of Object.entries(reihen)) setze(reihe, plaetze[art].map((p) => p.platz));
-    setze(frei, freie.sort((a, b) => a.z - b.z).map((p) => p.platz)); // Zuletzt Bewegtes liegt oben.
+        p.style.setProperty('--x', `${o.pos.x * 100}%`);
+        p.style.setProperty('--y', `${o.pos.y * 100}%`);
+      }
+      return p;
+    };
+    const { frei: freie, ...plaetze } = ordneFeld(spiel);
+    for (const [art, liste] of Object.entries(plaetze)) setze(reihen[art], liste.map(platz));
+    setze(frei, freie.map(platz));
     aufraeumen.hidden = !spiel.frei;
   }
 
   /** Rechts am Rand: je Sorte ein Symbol mit Anzahl. Es zeigt, was das Deck erzeugt und was gerade da ist. */
   function zeichneVorrat() {
-    const da = new Map(spiel.vorrat().map((g) => [g.token.name, g]));
-    const sorten = [...new Map([...daten.tokens.filter((t) => t.vorrat && t.deck), ...[...da.values()].map((g) => g.token)].map((t) => [t.name, t])).values()];
+    const sorten = ordneVorrat(spiel, daten.tokens);
     vorrat.hidden = !sorten.length || spiel.stand.phase !== 'spiel';
-    setze(vorrat, sorten.map((t) => {
-      const { alle = [], bereit = [] } = da.get(t.name) ?? {};
+    setze(vorrat, sorten.map(({ token: t, alle, bereit }) => {
       let e = vorratsknoten.get(t.name);
       if (!e) {
         const uid = () => Number(e.knopf.dataset.uid);
-        const knopf = h('button', { class: 'bild', draggable: 'true', onclick: () => setzeEin(uid()), oncontextmenu: (ev) => {
+        const knopf = h('button', { class: 'bild', draggable: 'true', daten: { token: t.name }, onclick: () => setzeEin(uid()), oncontextmenu: (ev) => {
           ev.preventDefault();
           if (uid()) kartenmenue(uid(), knopf);
-        }, ondragstart: (ev) => (uid() ? ziehen(ev, uid()) : ev.preventDefault()), onmouseenter: () => {
-          vorschau = { o: spiel.finde(uid())?.o ?? { token: t, seite: 0, marken: {} } };
-          zeigeVorschau();
-        } }, t.druck ? kartenbild(t.druck, t.name, { groesse: 'art', seite: t.rueckseite ? 'back' : 'front', sofort: true }) : h('span', {}, t.name));
+        }, ondragstart: (ev) => (uid() ? ziehen(ev, uid()) : ev.preventDefault()) }, t.druck ? kartenbild(t.druck, t.name, { groesse: 'art', seite: t.rueckseite ? 'back' : 'front', sofort: true }) : h('span', {}, t.name));
         e = { knopf, zahl: h('output'), zusatz: h('small') };
         e.weniger = h('button', { 'aria-label': tr`Ein Token weniger: ${t.name}`, onclick: () => bewege(uid(), 'friedhof') }, '−');
         e.el = h('div', { class: 'vorratsstueck' }, knopf, e.zahl, h('span', {}, e.weniger, h('strong', {}, t.name), h('button', { 'aria-label': tr`Ein Token mehr: ${t.name}`, onclick: tue(() => spiel.erzeugeToken(t)) }, '+')), e.zusatz);
@@ -450,6 +529,7 @@ export async function zeigeSpiel(ziel, deckId) {
       zaehler('leben', tr('Leben')), zaehler('gegner', tr('Gegner')), zaehler('gift', tr('Gift')), zaehler('energie', tr('Energie')), zaehler('erfahrung', tr('Erfahrung')),
       h('div', { class: 'knoepfe' },
         h('label', { class: 'haken', title: tr('Tappt beim Ausspielen von selbst passende Länder und andere Manaquellen.') }, h('input', { type: 'checkbox', checked: letztes.autotap, onchange: (e) => (letztes.autotap = e.target.checked) }), tr('Mana automatisch tappen')),
+        h('button', { class: stream.offen ? 'an' : '', title: tr('Zweites Fenster für OBS: Zuschauer sehen dein Spiel, aber nicht deine Handkarten.'), onclick: schalteStream }, stream.offen ? tr('Stream-Fenster schließen') : tr('Stream-Fenster')),
         h('button', { onclick: neu }, tr('Neu starten')), h('button', { onclick: tastenDialog }, tr('Tasten'), taste('?'))));
     setze(knoepfe, h('span', { class: 'zug' }, laeuft ? tr`Zug ${s.zug}` : tr('Vor dem Spiel')),
       h('button', { disabled: !spiel.alt.length, onclick: zurueck }, tr('Rückgängig'), taste('Z')),
@@ -482,10 +562,6 @@ export async function zeigeSpiel(ziel, deckId) {
   function zeichne() {
     const aktiv = Number(document.activeElement?.dataset?.uid);
     for (const uid of knoten.keys()) if (!spiel.finde(uid)) knoten.delete(uid);
-    if (vorschau) {
-      const jetzt = spiel.finde(vorschau.o.uid)?.o;
-      if (jetzt) vorschau.o = jetzt;
-    }
     zeichneKopf();
     zeichnePool();
     zeichneFeld();
@@ -494,20 +570,40 @@ export async function zeigeSpiel(ziel, deckId) {
     zeichneStapel();
     setze(hand, spiel.stand.hand.map((o) => h('div', { class: 'platz' }, kartenknopf(o))));
     setze(verlauf, spiel.stand.verlauf.toReversed().map((e) => h('li', { class: e.art === 'zug' ? 'zug' : '' }, VERLAUFSTEXT[e.art](e))));
-    zeigeVorschau();
     if (aktiv) knoten.get(aktiv)?.knopf.focus({ preventScroll: true });
+    versteckeGross();
+    if (stream.offen) mtg.stream('stand', zuschauersicht(spiel, { name: daten.name, tokens: daten.tokens, verlaufstext: (e) => VERLAUFSTEXT[e.art](e) }));
   }
+  stream.gemeldet = () => el.isConnected && zeichne();
 
   // ---------- Ziehen und Ablegen, Tastatur ----------
 
   const zoneVon = (e) => (hand.contains(e.target) ? 'hand' : feld.contains(e.target) || e.target === aufraeumen ? 'feld' : vorrat.contains(e.target) ? 'vorrat' : e.target.closest('[data-zone]')?.dataset.zone);
+  /** Handkarte, vor der die gezogene Karte landet; null = ganz rechts. */
+  const handstelle = (x) => {
+    const plaetze = [...hand.children].map((p) => ({ uid: Number(p.firstChild.dataset.uid), r: p.getBoundingClientRect() }));
+    return plaetze.find((p) => x < p.r.left + p.r.width / 2)?.uid ?? null;
+  };
+  const markiere = (vor) => [...hand.children].forEach((p, i, alle) => {
+    p.classList.toggle('davor', vor !== undefined && Number(p.firstChild.dataset.uid) === vor);
+    p.classList.toggle('dahinter', vor === null && i === alle.length - 1);
+  });
   el.addEventListener('dragover', (e) => {
-    if (zoneVon(e)) e.preventDefault();
+    const zone = zoneVon(e);
+    markiere(gezogen && zone === 'hand' ? handstelle(e.clientX) : undefined);
+    if (zone === 'hand' || (zone && spiel.stand.phase === 'spiel')) e.preventDefault();
+  });
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget)) markiere(undefined);
+  });
+  el.addEventListener('dragend', () => {
+    gezogen = null;
+    markiere(undefined);
   });
   el.addEventListener('drop', (e) => {
     const zone = zoneVon(e);
     const fund = spiel.finde(Number(e.dataTransfer.getData('text/plain').match(/^karte:(\d+)$/)?.[1]));
-    if (!zone || !fund) return;
+    if (!zone || !fund || (spiel.stand.phase !== 'spiel' && (zone !== 'hand' || fund.zone !== 'hand'))) return;
     e.preventDefault();
     const { uid } = fund.o;
     const { typ } = spiel.seite(fund.o);
@@ -525,6 +621,13 @@ export async function zeigeSpiel(ziel, deckId) {
         else tue(() => spiel.stelle(uid, pos))();
       } else if (fund.zone === 'hand' || fund.zone === 'kommando') spieleAus(uid, knoten.get(uid).knopf, an && /\bAura\b/.test(typ) ? { an } : { pos });
       else bewege(uid, 'feld', { pos });
+      return;
+    }
+    if (zone === 'hand') {
+      const vor = handstelle(e.clientX);
+      markiere(undefined);
+      if (fund.zone !== 'hand') bewege(uid, 'hand', { vor });
+      else if (spiel.ordneHand(uid, vor)) zeichne();
       return;
     }
     if (zone === fund.zone || (zone === 'kommando' && !fund.o.kommandeur)) return;
@@ -565,7 +668,7 @@ export async function zeigeSpiel(ziel, deckId) {
   };
   const beiTaste = (e) => {
     if (!el.isConnected) return document.removeEventListener('keydown', beiTaste);
-    if (document.querySelector('dialog[open]') || e.target.closest?.('input:not([type=checkbox]), select, textarea')) return undefined;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input:not([type=checkbox], [type=range]), select, textarea')) return undefined;
     const k = e.key.toLowerCase();
     const strg = e.ctrlKey || e.metaKey;
     if (menue.matches(':popover-open')) {

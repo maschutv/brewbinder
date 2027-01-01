@@ -11,9 +11,17 @@ https://github.com/user-attachments/assets/4f40c15f-704c-49d9-b885-5f3f798f0cb1
 
 You own thousands of cards, but which decks are in there? I kept asking myself that, without wanting to buy a pile of cards on Cardmarket first. That's how Brewbinder started: **brew** is what Magic players call building their own decks, and the **binder** is where your cards live. So: brew decks straight from your binder.
 
-Brewbinder shows your whole collection with pictures and prices, and builds playable decks from it. It starts with your cards, compares them with real decks, and tells you which missing cards would help the most. Then you can test the deck right away, or play it against the computer.
+Brewbinder shows your whole collection with pictures and prices, and builds playable decks from it. It starts with your cards, compares them with real decks, and tells you which missing cards would help the most. Scan your cards with your phone, test the deck right away, play it against the computer, or show it on stream without giving away your hand.
 
 ## Features
+
+### Scan cards with your phone
+- Scan the QR code on your PC with your phone, hold one card after another in front of the camera, and they show up in a list on your PC. No app to install, works on iPhone and Android
+- Recognizes the card and its printing, and with "Auto" also whether it's English or German. If several printings look the same, the app asks you
+- See the price of every card, set foil or the language on your phone, and add everything to your collection with one click
+- The recognition runs on your own PC, and the camera pictures never leave your home network
+
+![Scanned cards on the PC and the camera on the phone](docs/images/scan.jpg)
 
 ### Which of my decks does this card fit?
 - Click any card and see right away which of your own Commander decks it fits, even before you add it to your collection
@@ -42,9 +50,19 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 
 ### Playtest and Forge
 - Playtest any deck like on Moxfield: opening hand and mulligan, tokens with real pictures, counters, life and a key for everything
+- Point at a card to see it large, and choose yourself how large
+- Play cards face down, and move your cards freely on the battlefield and in your hand
 - Play against the computer with one click in [Forge](https://github.com/Card-Forge/forge), also Commander with up to 5 opponents. No Forge yet? The app shows you how to get it
 
 ![Playtest with battlefield, hand and history](docs/images/playtest.jpg)
+
+### Stream window
+- Playing on Twitch or YouTube? Open a second window for your viewers. It shows the battlefield, life and history live, but your hand only as card backs
+- Only cards everyone may see pop up large. Your hand, your library and face-down cards stay secret, in the history too
+- Your main window becomes invisible in recordings, so nothing slips through by accident
+- In OBS, add a window capture and pick "Brewbinder Stream"
+
+![Your own window next to what your viewers see](docs/images/stream.jpg)
 
 ### Print proxies and tokens
 - Print a whole deck, only the missing cards, its tokens or single cards in original size (63 × 88 mm), nine per sheet on A4 or US Letter, or save a PDF. For trying things out at home, not for official tournaments
@@ -60,8 +78,17 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 
 ### Combos
 - Finds the combos in your decks, including decks you import, and shows the cards with pictures and steps
+- In German, the steps are translated too
 
-![Deck as images with its combos](docs/images/deck-images.jpg)
+![Combos in a deck with their steps](docs/images/combos.jpg)
+
+### Your favorite artwork
+- View your decks as a list or as images
+- Give any card in a deck the artwork you like best, even if you don't own that printing. Your collection stays as it is
+
+![Changing the artwork of a card in a deck](docs/images/change-artwork.jpg)
+
+![A deck as images](docs/images/deck-images.jpg)
 
 ### Editions, language and condition
 - Change edition, artwork, foil, language and condition of any card at any time, also for the cards in your decks
@@ -69,12 +96,18 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 
 ![Changing language and condition of 1 of 3 copies](docs/images/edit-copy.jpg)
 
+### Backups
+- When you close the app, it saves your collection and decks to a backup file, and keeps the last 15
+- Restore any of them with one click, or from a file, for example on a new PC
+
 ### And also
 - Undo, redo and duplicate decks
 - Import decks as TXT from ManaBox or Moxfield, or paste a decklist, and copy them back to Moxfield
 - Automatic updates: new versions are downloaded in the background
 
 ## Installation
+
+Brewbinder runs on Windows.
 
 1. [Download the ZIP](https://github.com/maschutv/brewbinder/releases/latest) and extract it completely, for example to "Documents". Don't use "C:\Program Files".
 2. Start `Brewbinder.exe`. The app is not signed, so Windows may show "Windows protected your PC". Choose "More info", then "Run anyway".
@@ -84,33 +117,81 @@ Brewbinder is a test version. If something goes wrong, please [open an issue](ht
 
 ## Your data
 
-Your collection and decks stay on your PC, in the `Daten` folder next to the app. There is no account. To find combos, the app sends card names to Commander Spellbook. Otherwise it only downloads card data, prices, images, decklists and updates.
+Your collection and decks stay on your PC, in the `Daten` folder next to the app. There is no account. The phone scan only works within your home network. To find combos, the app sends card names to Commander Spellbook. Otherwise it only downloads card data, prices, images, decklists and updates.
 
 ---
 
 ## Deutsch
 
-**Brewbinder baut aus den Karten, die du schon besitzt, starke Magic-Decks.** Die App ist kostenlos, läuft unter Windows und lässt sich unten links auf Deutsch umstellen.
+**Bau starke Magic-Decks aus den Karten, die du schon besitzt.** Brewbinder ist kostenlos, läuft unter Windows und lässt sich unten links auf Deutsch umstellen.
 
-Die Idee: Welche Decks kann ich mit meinen eigenen Karten bauen, ohne vorher etliche Karten auf Cardmarket zu kaufen? „Brew“ nennt man in der Magic-Szene das Basteln eigener Decks, der „Binder“ ist der Sammelordner. Also: Decks brauen direkt aus deinem Ordner.
+### Was ist Brewbinder?
 
-- **Passt in deine Decks:** eine Karte anklicken und sofort sehen, in welche deiner Commander-Decks sie passt und welche Karte dafür raus könnte
-- **Deckbauer:** zeigt, was du mit deinen Karten bauen kannst; Commander und Spielstärke wählen und ein Deck automatisch aus der eigenen Sammlung bauen lassen, dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
-- **Sammlung:** alle Karten mit Bild, Preis, Edition, Artwork, Foil, Sprache und Zustand; suchen, filtern und nach Kartentyp gruppieren
-- **Scryfall und Cardmarket:** Kartendaten und Bilder von Scryfall, Cardmarket-Preise, die sich täglich aktualisieren, fehlende Karten als Cardmarket-Wunschliste
-- **Import und Export:** für ManaBox und Moxfield, mit Abgleich vor dem Import, damit nichts doppelt gezählt wird
-- **Vorschläge:** Karten, die dir noch fehlen, mit Preis und der Karte, die sie ersetzen
-- **Testspiel und Forge:** Decks durchspielen wie bei Moxfield, mit Mulligan und Tokens, oder mit einem Klick in Forge gegen den Computer spielen, auch Commander mit bis zu 5 Gegnern
-- **Exemplare ändern:** Edition, Foil, Sprache und Zustand jederzeit ändern, auch nur 1 von 3 Exemplaren
-- **Drucken:** Decks, Tokens und einzelne Karten als Proxies in Originalgröße, am Drucker oder als PDF; jedes Deck zeigt die Tokens, die du brauchst
-- **Wert:** Verlauf deiner Sammlung und welche Karten teurer oder billiger geworden sind
-- **Analyse:** Legalität, Manakurve, Manaquellen, Ramp, Removal und ein Goldfish-Test mit 2.000 simulierten Spielen
-- **Combos:** findet Combos in deinen Decks, auch in importierten
-- **Updates:** lädt die App selbst im Hintergrund
+Du hast Tausende Karten, aber welche Decks stecken da drin? Das wollte ich wissen, ohne vorher etliche Karten auf Cardmarket zu kaufen. „Brew“ nennt man in der Magic-Szene das Basteln eigener Decks, der „Binder“ ist der Sammelordner. Also: Decks brauen direkt aus deinem Ordner.
 
-**So geht es los:** [ZIP herunterladen](https://github.com/maschutv/brewbinder/releases/latest), vollständig entpacken (nicht nach „C:\Programme“) und `Brewbinder.exe` starten. Die App ist nicht signiert. Zeigt Windows eine Warnung, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Beim ersten Start werden rund 65 MB Kartendaten geladen.
+Brewbinder zeigt deine ganze Sammlung mit Bildern und Preisen und baut daraus spielbare Decks. Du kannst deine Karten mit dem Handy einscannen, das Deck sofort testen, gegen den Computer spielen oder es im Stream zeigen, ohne deine Hand zu verraten.
 
-Sammlung und Decks bleiben auf deinem PC im Ordner `Daten`. Für die Combo-Suche schickt die App Kartennamen an Commander Spellbook. Fehler bitte als [Issue](https://github.com/maschutv/brewbinder/issues) melden.
+### Karten mit dem Handy scannen
+- QR-Code am PC mit dem Handy abscannen, eine Karte nach der anderen vor die Kamera halten, und sie stehen am PC in der Liste. Ohne extra App, mit iPhone und Android
+- Erkennt die Karte und ihre Ausgabe, mit „Auto“ auch, ob sie deutsch oder englisch ist. Sehen mehrere Ausgaben gleich aus, fragt die App nach
+- Preis jeder Karte sehen, Foil und Sprache direkt am Handy einstellen und alles mit einem Klick in die Sammlung übernehmen
+- Erkannt wird auf deinem eigenen PC, die Kamerabilder verlassen dein Heimnetz nicht
+
+![Gescannte Karten am PC und die Kamera am Handy](docs/images/scan.jpg)
+
+### Passt in deine Decks
+- Eine Karte anklicken und sofort sehen, in welche deiner Commander-Decks sie passt, noch bevor du sie zur Sammlung hinzufügst
+- Zeigt, wie viele Spieler sie mit diesem Commander spielen und welche Karte dafür raus könnte
+- Oder andersherum: eine Karte aussuchen und ein Deck um sie herum bauen lassen
+
+![Beim Anklicken siehst du, in welche Decks die Karte passt](docs/images/fits-your-decks.jpg)
+
+### Sammlung
+- Alle Karten mit Bild, Preis, Edition, Artwork, Foil, Sprache und Zustand, zum Suchen, Filtern und Gruppieren nach Kartentyp
+- Kartendaten und Bilder von Scryfall, dazu Cardmarket-Preise, die sich täglich aktualisieren
+- Import und Export für ManaBox und Moxfield, mit Abgleich vorher, damit nichts doppelt gezählt wird
+- Wert deiner Sammlung im Verlauf und welche Karten teurer oder billiger geworden sind
+- Edition, Foil, Sprache und Zustand jederzeit ändern, auch nur bei 1 von 3 Exemplaren
+
+### Deckbauer
+- Zeigt, was du mit deinen Karten bauen kannst: deine Commander, sortiert danach, wie viel vom üblichen Deck du schon hast
+- Commander und Spielstärke wählen und ein Deck mit 100 Karten aus der eigenen Sammlung bauen lassen
+- Dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
+- Schlägt fehlende Karten vor, mit Preis und der Karte, die sie ersetzen, auf Wunsch als Cardmarket-Wunschliste
+
+### Testspiel und Forge
+- Decks durchspielen wie bei Moxfield: Starthand und Mulligan, Tokens mit echten Bildern, Marken, Leben und eine Taste für alles
+- Mit der Maus auf eine Karte zeigen und sie groß sehen, die Größe stellst du selbst ein
+- Karten verdeckt ausspielen und alles frei auf dem Spielfeld und in der Hand verschieben
+- Mit einem Klick in [Forge](https://github.com/Card-Forge/forge) gegen den Computer spielen, auch Commander mit bis zu 5 Gegnern
+
+### Stream-Fenster
+- Du spielst auf Twitch oder YouTube? Öffne ein zweites Fenster für deine Zuschauer. Es zeigt Spielfeld, Leben und Verlauf live, deine Handkarten aber nur von hinten
+- Groß aufploppen können nur Karten, die jeder sehen darf. Hand, Bibliothek und verdeckte Karten bleiben geheim, auch im Verlauf
+- Dein Hauptfenster wird in Aufnahmen unsichtbar, damit nichts aus Versehen im Stream landet
+- In OBS eine Fensteraufnahme hinzufügen und „Brewbinder Stream“ wählen
+
+![Links dein Fenster, rechts das, was deine Zuschauer sehen](docs/images/stream.jpg)
+
+### Combos und Artwork
+- Findet Combos in deinen Decks, auch in importierten, mit Bildern und Ablauf. Die Abläufe sind ins Deutsche übersetzt, das englische Original ist einen Klick entfernt
+- Gib jeder Karte im Deck das Artwork, das dir am besten gefällt, auch wenn du diese Ausgabe nicht besitzt. Deine Sammlung bleibt, wie sie ist
+
+![Artwork einer Karte im Deck ändern](docs/images/change-artwork.jpg)
+
+### Drucken, Analyse und Sicherungen
+- Decks, fehlende Karten, Tokens und einzelne Karten als Proxies in Originalgröße drucken oder als PDF speichern, zum Ausprobieren zu Hause
+- Legalität, Manakurve, Manaquellen, Ramp, Removal und ein Goldfish-Test mit 2.000 simulierten Spielen
+- Beim Schließen speichert die App Sammlung und Decks in eine Sicherungsdatei. Die letzten 15 bleiben erhalten und lassen sich mit einem Klick zurückholen
+- Updates lädt die App selbst im Hintergrund
+
+### So geht es los
+
+1. [ZIP herunterladen](https://github.com/maschutv/brewbinder/releases/latest) und vollständig entpacken, zum Beispiel nach „Dokumente“, nicht nach „C:\Programme“.
+2. `Brewbinder.exe` starten. Die App ist nicht signiert. Zeigt Windows eine Warnung, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
+3. Beim ersten Start werden rund 65 MB Kartendaten geladen.
+
+Sammlung und Decks bleiben auf deinem PC im Ordner `Daten`, ein Konto gibt es nicht. Der Handyscan funktioniert nur in deinem Heimnetz. Für die Combo-Suche schickt die App Kartennamen an Commander Spellbook. Fehler bitte als [Issue](https://github.com/maschutv/brewbinder/issues) melden.
 
 ---
 

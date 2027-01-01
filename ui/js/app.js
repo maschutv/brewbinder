@@ -8,6 +8,7 @@ import { zeigeDecks, zeigeDeck } from './decks.js';
 import { zeigeBauer } from './bauer.js';
 import { zeigeSpiel } from './spiel.js';
 import { zeigeUeber, zeigeNeues } from './ueber.js';
+import { zeigeSicherungen } from './sicherungen.js';
 import { schliesseDetail } from './detail.js';
 import { stimmung, stimmungFuer } from './stimmung.js';
 
@@ -120,6 +121,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('#seite, dialog, button, a, input, select, textarea, label, summary') && getSelection().isCollapsed) schliesseDetail();
 });
 
+document.getElementById('sicherungen').addEventListener('click', () => versuche(zeigeSicherungen));
 document.getElementById('ueber').addEventListener('click', () => versuche(zeigeUeber));
 
 uebersetzeSeite();

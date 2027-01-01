@@ -153,10 +153,10 @@ class Decks {
   }
 
   /**
-   * Wählt für Exemplare einer Karte im Deck eine andere Ausgabe. Gehören sie über das Deck zum Besitz, wechseln sie dort mit.
+   * Wählt für Exemplare einer Karte im Deck eine andere Ausgabe. Mit auchBesitz wechseln die Exemplare, die über das Deck zum Besitz gehören, dort mit.
    * alt: { karte, druck, foil } wie angezeigt; neu: { druck, foil, anzahl? }; zone = null: in jeder Zone
    */
-  setzeAusgabe(id, alt, neu, zone = null) {
+  setzeAusgabe(id, alt, neu, zone = null, auchBesitz = true) {
     const deck = this.hole(id);
     const ziel = { druck: neu.druck, foil: neu.foil };
     if (this.bank.drucke.get(ziel.druck)?.karte !== alt.karte || !FOIL.includes(ziel.foil)) throw new Error(tr('Diese Ausgabe passt nicht zur Karte.'));
@@ -184,7 +184,12 @@ class Decks {
     const gleicheAusgabe = ziel.druck === alt.druck && ziel.foil === alt.foil;
     const [karten, geaendert] = gleicheAusgabe ? [deck.karten, wunsch] : wechsle(deck.karten, (e) => gleich(e) && (!zone || e.zone === zone), wunsch, imDeck);
     deck.karten = verdichte(karten);
-    if (deck.besitz) deck.besitz = this.alsBesitz(wechsle(deck.besitz, genau, zone ? geaendert : wunsch, alsBesitz)[0]);
+    if (deck.besitz && auchBesitz) {
+      const n = zone ? geaendert : wunsch;
+      const [besitz, gefunden] = wechsle(deck.besitz, genau, n, alsBesitz);
+      // Zeigt das Deck eine andere Ausgabe als die eigene, ist jedes eigene Exemplar der Karte gemeint.
+      deck.besitz = this.alsBesitz(gefunden || !zone ? besitz : wechsle(deck.besitz, (e) => e.karte === alt.karte, n, alsBesitz)[0]);
+    }
     deck.geaendert = new Date().toISOString();
     this.sichern();
     return deck;

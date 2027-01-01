@@ -8,6 +8,7 @@ import { kopfleiste } from './kopfleiste.js';
 import { oeffneHinzufuegen } from './hinzufuegen.js';
 import { zeigeWirkung } from './passung.js';
 import { zeigeWertverlauf } from './wert.js';
+import { oeffneScannen } from './scannen.js';
 
 const SEITE = 120; // So viele Kacheln kommen je Schritt dazu, während man nach unten scrollt.
 const SCHUB = 300; // So viele Kacheln kommen je Bild dazu, wenn nach Kartentyp gruppiert ist.
@@ -187,7 +188,7 @@ export function zeigeSammlung(ziel) {
     haken('kommandeur', tr('mögliche Commander')));
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, tr('Sammlung')), kopfzeile),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: () => exportiere() }, tr('Exportieren')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneImport }, tr('Importieren')), h('button', { onclick: () => exportiere() }, tr('Exportieren')), h('button', { onclick: oeffneScannen }, tr('Mit Handy scannen')), h('button', { class: 'haupt', onclick: () => oeffneHinzufuegen() }, tr('Karten hinzufügen')))),
     h('div', { class: 'filter' },
       h('input', { type: 'search', placeholder: tr('Name, Typ, Regeltext oder Deck'), value: filter.text, 'aria-label': tr('Sammlung durchsuchen'), oninput: verzoegert((e) => filtere('text')(e.target.value)) }),
       h('div', { class: 'farben', role: 'group', 'aria-label': tr('Farben') }, [['W', tr('Weiß')], ['U', tr('Blau')], ['B', tr('Schwarz')], ['R', tr('Rot')], ['G', tr('Grün')], ['C', tr('Farblos')]].map(([f, n]) => farbknopf(f, n))),

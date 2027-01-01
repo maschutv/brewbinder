@@ -2,6 +2,8 @@
 // alle Karteneffekte führt der Spieler aus. Deshalb funktioniert das Testspiel mit jeder Karte.
 
 export const ZONEN = ['bibliothek', 'hand', 'feld', 'friedhof', 'exil', 'kommando'];
+/** Zonen, in die kein Mitspieler sehen darf */
+const VERDECKT = ['bibliothek', 'hand'];
 const VERLAUF = 80;
 const SCHRITTE = 60;
 const KOSTENLOS = { quellen: [], pool: '', ueber: '' };
@@ -180,7 +182,7 @@ export class Testspiel {
       if (!this.seite(o).bleibtGetappt) o.getappt = false;
       o.neu = false;
       if (o.kreatur?.bisZugende) o.kreatur = null;
-      if (/\bSaga\b/.test(this.seite(o).typ)) o.marken.Lore = (o.marken.Lore ?? 0) + 1;
+      if (!o.verdeckt && /\bSaga\b/.test(this.seite(o).typ)) o.marken.Lore = (o.marken.Lore ?? 0) + 1;
     }
     this.notiere('zug');
     // Im Mehrspielerspiel zieht auch der Startspieler, im Duell nicht.
@@ -330,22 +332,23 @@ export class Testspiel {
   }
 
   /** Liefert die Zone, in der die Karte landet: Commander gehen statt in Friedhof und Exil in die Kommandozone. */
-  verschiebe(o, zone, { seite = 0, unten = false, getappt = false, pos = null } = {}) {
+  verschiebe(o, zone, { seite = 0, unten = false, getappt = false, verdeckt = false, pos = null, vor = null } = {}) {
     if (o.kommandeur && (zone === 'friedhof' || zone === 'exil')) zone = 'kommando';
     const vomFeld = this.stand.feld.includes(o);
     if (vomFeld && zone === 'feld') return zone;
     this.entferne(o);
     if (o.token && zone !== 'feld') return null;
-    Object.assign(o, { seite, marken: {}, getappt: false, neu: false, an: null, verdeckt: false, ertrag: null, pos: null, kreatur: null });
+    Object.assign(o, { seite, marken: {}, getappt: false, neu: false, an: null, verdeckt: verdeckt && zone === 'feld', ertrag: null, pos: null, kreatur: null });
     if (zone === 'feld') {
       if (pos) this.lege(o, pos);
       const f = this.seite(o);
       o.neu = true;
-      o.getappt = getappt || Boolean(f.getappt);
-      if (/^\d+$/.test(f.loy ?? '')) o.marken.Loyalty = Number(f.loy);
-      if (/\bSaga\b/.test(f.typ)) o.marken.Lore = 1;
+      o.getappt = getappt || (!verdeckt && Boolean(f.getappt));
+      if (!verdeckt && /^\d+$/.test(f.loy ?? '')) o.marken.Loyalty = Number(f.loy);
+      if (!verdeckt && /\bSaga\b/.test(f.typ)) o.marken.Lore = 1;
     }
     if (zone === 'bibliothek' && !unten) this.stand.bibliothek.unshift(o);
+    else if (zone === 'hand') this.steckeEin(o, vor);
     else this.stand[zone].push(o);
     return zone;
   }
@@ -355,10 +358,28 @@ export class Testspiel {
     if (alt === zone && zone !== 'bibliothek') return alt;
     this.merke();
     const { name } = this.seite(o);
+    const geheim = o.verdeckt || VERDECKT.includes(alt);
     const ziel = this.verschiebe(o, zone, optionen);
-    // Verdeckte Wege (Hand in Bibliothek) stehen trotzdem im Verlauf, es ist ja das eigene Spiel.
-    this.notiere('bewege', { name, ziel });
+    // Verdeckte Wege (Hand in Bibliothek) stehen trotzdem im eigenen Verlauf; das Stream-Fenster lässt den Namen dann weg.
+    this.notiere('bewege', { name, ziel, verborgen: geheim && (o.verdeckt || VERDECKT.includes(ziel)) });
     return ziel;
+  }
+
+  /** Steckt eine Karte auf der Hand vor eine andere; vor = null: ganz nach rechts. */
+  steckeEin(o, vor = null) {
+    const { hand } = this.stand;
+    const i = hand.findIndex((x) => x.uid === vor);
+    hand.splice(i < 0 ? hand.length : i, 0, o);
+  }
+
+  /** Sortiert eine Handkarte an eine andere Stelle. Liefert false, wenn sie schon dort liegt. */
+  ordneHand(uid, vor = null) {
+    const { hand } = this.stand;
+    const i = hand.findIndex((o) => o.uid === uid);
+    if (i < 0 || vor === uid || (hand[i + 1]?.uid ?? null) === vor) return false;
+    this.merke();
+    this.steckeEin(hand.splice(i, 1)[0], vor);
+    return true;
   }
 
   // ---------- Spielfeld ----------

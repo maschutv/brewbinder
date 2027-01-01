@@ -307,6 +307,12 @@ test('Edition im Deck wechseln nimmt das eigene Exemplar mit; Text behält Set, 
   assert.equal(deck.karten[1].druck, undefined); // fremder Druck wird verworfen
   d.setzeAusgabe(deck.id, { karte: uuid(1020), druck: uuid(20), foil: 'normal' }, { druck: uuid(21), foil: 'etched' }, 'haupt');
   assert.deepEqual(deck.besitz, [{ karte: uuid(1020), druck: uuid(21), foil: 'etched', anzahl: 1 }]);
+  // Nur das Aussehen im Deck: Der Besitz bleibt, wie er ist, und lässt sich danach trotzdem noch umstellen.
+  const nurAnsicht = d.speichern({ name: 'y', format: 'modern', karten: [karten[0]], besitz: [karten[0]] });
+  d.setzeAusgabe(nurAnsicht.id, { karte: uuid(1020), druck: uuid(20), foil: 'normal' }, { druck: uuid(21), foil: 'foil' }, 'haupt', false);
+  assert.deepEqual([nurAnsicht.karten[0].druck, nurAnsicht.besitz[0].druck, nurAnsicht.besitz[0].foil], [uuid(21), uuid(20), 'normal']);
+  d.setzeAusgabe(nurAnsicht.id, { karte: uuid(1020), druck: uuid(21), foil: 'foil' }, { druck: uuid(21), foil: 'etched' }, 'haupt', true);
+  assert.deepEqual([nurAnsicht.besitz[0].druck, nurAnsicht.besitz[0].foil], [uuid(21), 'etched']);
   const text = alsText(deck, bank, { mitDruck: true });
   assert.equal(text, 'Deck\n1 Zweifach (ALT) 7a *E*\n\nSideboard\n1 Zweifach\n');
   assert.deepEqual(leseText(text, bank).karten, deck.karten);

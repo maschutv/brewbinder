@@ -88,7 +88,7 @@ export async function versuche(aktion) {
 }
 
 let fortschrittZiel = null;
-mtg.beiFortschritt((text) => {
+mtg.beiFortschritt?.((text) => {
   if (fortschrittZiel?.isConnected) fortschrittZiel.textContent = text;
 });
 
