@@ -5,6 +5,7 @@ const { liesJson, schreibeJson } = require('./speicher.js');
 const { LEGAL_BIT, format } = require('./formate.js');
 const { normal } = require('./text.js');
 const { liesDeutsch } = require('./deutsch.js');
+const { langeId } = require('./druckbilder.js');
 const { rollenVon } = require('../deckbau/rollen.js');
 
 /** Wie gut passt der Suchtext: 0 ganzer Name, 1 Namensanfang, 2 Wortanfang, 3 irgendwo, 4 gar nicht */
@@ -90,6 +91,26 @@ class Kartenbank {
     const alle = liesJson(datei, []);
     if (!alle.some((d) => d[0] === roh[0])) schreibeJson(datei, [...alle, roh]);
     if (!this.drucke.has(roh[0])) this.druckAufnehmen(roh);
+  }
+
+  /**
+   * Deutsche Kartenbilder. sets: Liste aus druckbilder.js
+   * bild: Druck → Id des deutschen Bildes derselben Ausgabe
+   * k.muster: der Druck, der für eine Karte steht, die man nicht besitzt; möglichst einer mit deutschem Bild
+   */
+  deutscheBilder(sets) {
+    const bild = new Map();
+    for (const d of this.drucke.values()) {
+      const kurz = sets[d.set]?.[d.nr];
+      if (kurz) bild.set(d.id, langeId(kurz));
+    }
+    const nummer = (d) => (/^\d+$/.test(d.nr) ? Number(d.nr) : 1e6); // Sonderfassungen haben die hohen Nummern.
+    for (const k of this.karten) {
+      if (bild.has(k.druck)) continue;
+      const muster = (this.druckeJeKarte.get(k.id) ?? []).filter((d) => d.papier && bild.has(d.id)).sort((a, b) => b.datum.localeCompare(a.datum) || nummer(a) - nummer(b))[0];
+      if (muster) k.muster = muster.id;
+    }
+    return bild;
   }
 
   karte(id) {

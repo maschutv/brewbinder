@@ -5,7 +5,6 @@ import { mtg, h, setze, bildAdresse, farbpunkte, auswahl, dialog, bestaetige, me
 import { zustand, deckEintraege } from './zustand.js';
 import { deckFlaeche } from './deckansicht.js';
 import { kopfleiste } from './kopfleiste.js';
-import { inForge, forgeDialog } from './forge.js';
 import { zeigeDruck } from './drucken.js';
 import { stimmung } from './stimmung.js';
 
@@ -20,7 +19,7 @@ export async function zeigeDecks(ziel) {
       h('span', { class: `stand ${d.fehler ? 'warn' : d.fehlt ? '' : 'gut'}` }, d.fehler ? tr('Noch nicht spielbereit') : d.fehlt ? mehrzahl(d.fehlt, tr('Karte fehlt dir'), tr('Karten fehlen dir')) : tr('Spielbereit, alles vorhanden'))));
   setze(ziel,
     kopfleiste(ziel, h('header', { class: 'seitenkopf' }, h('div', {}, h('h1', {}, 'Decks'), h('p', { class: 'zusammen' }, liste.length ? mehrzahl(liste.length, 'Deck', 'Decks') : tr('Noch keine Decks gespeichert'))),
-      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), h('button', { title: tr('Decks an Forge übergeben, Forge oder Adventure starten'), onclick: forgeDialog }, 'Forge'), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
+      h('div', { class: 'knoepfe' }, h('button', { onclick: oeffneDateiimport }, tr('TXT-Dateien importieren')), h('button', { onclick: oeffneListenimport }, tr('Deckliste einfügen')), h('button', { onclick: neuesDeck }, tr('Leeres Deck')), liste.length > 0 && h('button', { onclick: () => zustand.gehe('gegner') }, tr('Gegen Computer spielen')), h('button', { class: 'haupt', onclick: () => zustand.gehe('bauer') }, tr('Deck bauen lassen'))))),
     liste.length ? h('div', { class: 'deckgitter' }, liste.map(deckKachel)) : h('div', { class: 'leer' }, h('p', {}, tr('Lass dir ein Deck aus deiner Sammlung bauen, importiere deine Decks aus ManaBox oder Moxfield (TXT) oder füge eine Liste aus dem Internet ein.'))));
 }
 
@@ -164,7 +163,7 @@ export async function zeigeDeck(ziel, id) {
       kopf.format = w;
       if (await versuche(() => speichere(flaeche.deck()))) zeigeDeck(ziel, id);
     }), h('label', { class: 'haken', title: tr('Einschalten, wenn dir die Karten dieses Decks gehören, aber nicht in deiner Sammlungsliste stehen.') }, eigenFeld, eigenText)),
-      h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => zustand.gehe('spiel', id) }, tr('Testspiel')), h('button', { title: tr('Gegen Computergegner spielen: Brewbinder legt das Deck in Forge ab und startet es.'), onclick: () => inForge([id]) }, tr('In Forge spielen')), h('button', { title: tr('Karten und Tokens in Originalgröße drucken oder als PDF speichern'), onclick: () => zeigeDruck({ titel: kopf.name, karten: flaeche.deck().karten, tokens: flaeche.deck().tokens }) }, tr('Drucken')), menue(tr('Mehr'), [[tr('Exportieren'), () => exportDialog(id, flaeche.deck())], [tr('Duplizieren'), async () => {
+      h('div', { class: 'knoepfe' }, h('button', { class: 'haupt', onclick: () => zustand.gehe('spiel', id) }, tr('Testspiel')), h('button', { title: tr('Mit diesem Deck gegen einen bis drei Computergegner spielen'), onclick: () => zustand.gehe('gegner', id) }, tr('Gegen Computer spielen')), h('button', { title: tr('Karten und Tokens in Originalgröße drucken oder als PDF speichern'), onclick: () => zeigeDruck({ titel: kopf.name, karten: flaeche.deck().karten, tokens: flaeche.deck().tokens }) }, tr('Drucken')), menue(tr('Mehr'), [[tr('Exportieren'), () => exportDialog(id, flaeche.deck())], [tr('Duplizieren'), async () => {
         const neu = await versuche(() => mtg.dienst('deckSpeichern', { name: tr`${kopf.name} (Kopie)`.slice(0, 120), format: kopf.format, notiz: kopf.notiz, karten: deckEintraege(flaeche.deck().karten) }));
         if (!neu) return;
         melde(tr('Das ist jetzt die Kopie. Das Original bleibt, wie es ist.'), 'gut');

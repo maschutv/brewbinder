@@ -2,6 +2,7 @@
 
 const { ROLLEN, istLand } = require('./rollen.js');
 const { tr } = require('../kern/sprache.js');
+const { anzeigename } = require('../kern/deutsch.js');
 const { farbbedarf, zaehleQuellen, quellenRichtwert } = require('./manabasis.js');
 const { simuliere } = require('./simulation.js');
 const { stufe } = require('./optimierer.js');
@@ -29,7 +30,7 @@ function analysiere({ haupt, kommandeure, groesse, kombos = null, mitSimulation 
     for (const r of k.rollen) rollen[r] += n;
   }
   const quellen = zaehleQuellen(haupt, ident);
-  const gameChanger = haupt.filter(([k]) => k.gc).map(([k]) => k.name).concat(kommandeure.filter((k) => k.gc).map((k) => k.name));
+  const gameChanger = haupt.filter(([k]) => k.gc).map(([k]) => anzeigename(k)).concat(kommandeure.filter((k) => k.gc).map(anzeigename));
   return {
     karten: summe(haupt) + kommandeure.length,
     laender: summe(laender),
@@ -54,7 +55,7 @@ function bracket(haupt, gameChanger, kombos) {
   };
   if (gameChanger.length > 3) heb(4, tr`${gameChanger.length} Game Changer`);
   else if (gameChanger.length) heb(3, tr`${gameChanger.length} Game Changer`);
-  const landvernichtung = haupt.filter(([k]) => k.tags.includes('mass-land-denial')).map(([k]) => k.name);
+  const landvernichtung = haupt.filter(([k]) => k.tags.includes('mass-land-denial')).map(([k]) => anzeigename(k));
   if (landvernichtung.length) heb(4, tr`Mass Land Denial (${landvernichtung.join(', ')})`);
   const extra = haupt.filter(([k]) => k.tags.includes('extra-turn')).length;
   if (extra > 2) heb(4, tr`${extra} Karten mit zusätzlichen Zügen`);

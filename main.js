@@ -4,6 +4,7 @@
 //  - Die Oberfläche hat keinen Node-Zugriff: nodeIntegration aus, contextIsolation an, Sandbox an.
 //  - Sie erreicht nur die wenigen Funktionen aus preload.js; der Dienst prüft jede Anfrage gegen eine feste Liste.
 //  - Inhalte kommen über app:// aus dem Ordner „ui“, Bilder über karte:// aus einem Zwischenspeicher.
+//  - Das Spiel gegen den Computer läuft auf einer eigenen, abgeschotteten Seite (src/gegner) und erreicht nur den Spielkern auf diesem PC.
 //  - Die Oberfläche selbst darf nicht ins Netz; Navigation, neue Fenster, Downloads und Berechtigungen sind gesperrt.
 
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, screen, session, shell } = require('electron');
@@ -19,10 +20,10 @@ const { liesNeues, neuesSeit } = require('./src/kern/neues.js');
 const { helferZiel, orte } = require('./src/kern/update.js');
 const { Warteschlange } = require('./src/kern/warteschlange.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('./src/kern/adressen.js');
-const forge = require('./src/kern/forge.js');
 const { dateiname } = require('./src/kern/deckdatei.js');
 const sicherung = require('./src/kern/sicherung.js');
 const { Handyscan } = require('./src/scan/handyscan.js');
+const { Gegner } = require('./src/gegner/gegner.js');
 
 const UI = path.join(__dirname, 'ui');
 const START = 'app://ui/index.html';
@@ -47,12 +48,14 @@ protocol.registerSchemesAsPrivileged([
 
 let fenster = null;
 let dienst = null;
+let bildtausch = new Map(); // in der deutschen App: Druck → deutsches Bild derselben Ausgabe
 let laufnummer = 0;
 const offen = new Map();
 
 function starteDienst() {
   dienst = new Worker(path.join(__dirname, 'src', 'dienst', 'dienst.js'), { workerData: { ordner: DATEN, sprache: sprache() } });
   dienst.on('message', (m) => {
+    if (m.ereignis === 'bildtausch') return (bildtausch = m.bilder);
     if (m.ereignis) return fenster?.webContents.send('ereignis', m);
     const anfrage = offen.get(m.nr);
     offen.delete(m.nr);
@@ -139,17 +142,20 @@ function einstellungen() {
 }
 const merke = (neu) => schreibeJson(EINSTELLUNGEN, { ...einstellungen(), ...neu });
 
-/** Forge-Ordner: gemerkt oder an den üblichen Orten gefunden; null, wenn es keinen gibt. */
-function forgeOrdner() {
-  const gemerkt = einstellungen().forge;
-  if (forge.istForge(gemerkt)) return gemerkt;
-  const gefunden = forge.findeForge();
-  if (gefunden) merke({ forge: gefunden });
-  return gefunden;
-}
-let forgeKarten = null; // { ordner, editionen }, einmal gelesen je Ordner
-const forgeEditionen = (ordner) => (forgeKarten?.ordner === ordner ? forgeKarten : (forgeKarten = { ordner, editionen: forge.liesEditionen(ordner) })).editionen;
-const forgeStand = (ordner) => ordner && { ordner, version: forge.version(ordner), adventure: fs.existsSync(path.join(ordner, forge.PROGRAMME.adventure)) };
+/** Gegen den Computer spielen; der Spielkern startet erst, wenn jemand spielen will. */
+let computergegner = null;
+const gegner = () => (computergegner ??= new Gegner({
+  ort: path.join(app.isPackaged ? process.resourcesPath : __dirname, 'spielkern'), daten: path.join(DATEN, 'Computergegner'), ui: UI, preload: path.join(__dirname, 'preload-spiel.js'),
+  frage, fenster: () => fenster, entwicklung: !app.isPackaged,
+  melde: (stand) => fenster?.webContents.send('ereignis', { ereignis: 'gegner', stand }),
+}));
+const GEGNER = {
+  decks: () => gegner().decks(),
+  bereit: () => gegner().bereit(),
+  vorbereiten: (wahl) => gegner().vorbereiten(wahl),
+  starten: (wahl) => gegner().starten(wahl),
+  verlassen: () => gegner().verlassen(),
+};
 
 /** Karten scannen mit dem Handy; entsteht erst, wenn jemand scannen will. */
 let handyscan = null;
@@ -387,38 +393,7 @@ function registriereAnfragen() {
     return fertig.fehler ? fertig : { wert: wahl.filePath };
   });
 
-  bediene('forge', async (aktion, ids, starten) => {
-    if (aktion === 'stand') return { wert: forgeStand(forgeOrdner()) };
-    if (aktion === 'waehlen') {
-      const wahl = await dialog.showOpenDialog(fenster, { title: tr('Forge-Ordner auswählen (dort liegt forge.exe)'), properties: ['openDirectory'] });
-      if (wahl.canceled) return { wert: null };
-      const [ordner] = wahl.filePaths;
-      if (!forge.istForge(ordner)) return { fehler: tr('In diesem Ordner liegt kein Forge. Gesucht ist der Ordner mit forge.exe und dem Unterordner res.') };
-      merke({ forge: ordner });
-      return { wert: forgeStand(ordner) };
-    }
-    const ordner = forgeOrdner();
-    if (!ordner) return { fehler: tr('Forge wurde nicht gefunden.') };
-    try {
-      if (aktion === 'starten') {
-        forge.starte(ordner, ids === 'adventure' ? 'adventure' : 'forge');
-        return { wert: true };
-      }
-      if (aktion !== 'decks') return { fehler: tr('Nicht erlaubt.') };
-      const antwort = await frage('forgeDecks', Array.isArray(ids) ? ids.map(String) : null);
-      if (antwort.fehler) return antwort;
-      const ziel = forge.deckordner(ordner);
-      const editionen = forgeEditionen(ordner);
-      const decks = antwort.wert.map((d) => ({ name: d.name, ...forge.schreibeDeck(ziel, d, editionen, dateiname) }));
-      const lief = Boolean(starten) && (await forge.laeuft());
-      if (starten && !lief) forge.starte(ordner);
-      return { wert: { decks, lief, gestartet: Boolean(starten) && !lief } };
-    } catch (f) {
-      return { fehler: tr`Forge konnte nicht angesprochen werden: ${f.message}` };
-    }
-  });
-
-  for (const [kanal, aktionen] of [['handyscan', HANDYSCAN], ['sicherungen', SICHERUNGEN], ['stream', FENSTERSTREAM]]) {
+  for (const [kanal, aktionen] of [['handyscan', HANDYSCAN], ['sicherungen', SICHERUNGEN], ['stream', FENSTERSTREAM], ['gegner', GEGNER]]) {
     bediene(kanal, async (aktion, ...args) => {
       if (!Object.hasOwn(aktionen, aktion)) return { fehler: tr('Nicht erlaubt.') };
       try {
@@ -499,10 +474,16 @@ function registriereProtokolle() {
     }
   });
   protocol.handle('karte', async (anfrage) => {
-    const q = bildQuelle(anfrage.url);
-    if (!q) return fehlt();
+    const original = bildQuelle(anfrage.url);
+    if (!original) return fehlt();
+    let q = bildQuelle(anfrage.url, bildtausch);
     try {
-      return new Response(await holeBild(q), { headers: { 'content-type': q.typ, 'cache-control': 'max-age=31536000', 'x-content-type-options': 'nosniff' } });
+      const daten = await holeBild(q).catch((f) => {
+        if (q.quelle === original.quelle) throw f;
+        q = original;
+        return holeBild(q);
+      });
+      return new Response(daten, { headers: { 'content-type': q.typ, 'cache-control': 'max-age=31536000', 'x-content-type-options': 'nosniff' } });
     } catch (f) {
       if (!app.isPackaged) console.error('Bild nicht geladen:', q.quelle, f.message);
       return fehlt();
@@ -537,6 +518,8 @@ function oeffneFenster() {
   fenster.once('ready-to-show', () => fenster.show());
   fenster.on('closed', () => {
     fenster = null;
+    computergegner?.schliesse();
+    computergegner?.beende();
     streamfenster?.close();
   });
   fenster.loadURL(START);
@@ -572,6 +555,7 @@ if (ZIEL) {
   });
   app.on('window-all-closed', () => gespeichert().finally(() => app.quit()));
   app.on('will-quit', () => {
+    computergegner?.beende(); // Solange er läuft, sind seine Dateien für ein Update gesperrt.
     sichereAlles();
     if (app.isPackaged) aktualisierer.spieleEin();
   });

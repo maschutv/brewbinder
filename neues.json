@@ -1,5 +1,42 @@
 [
   {
+    "version": "3.2.0",
+    "de": [
+      "Neu: Gegen den Computer spielen, direkt in Brewbinder. Such dir ein Deck aus, dazu 1 bis 3 Gegner in vier Stärken, und los. Die Regeln überwacht das Spiel, du musst nichts weiter installieren. Den Knopf für Forge gibt es dafür nicht mehr.",
+      "Deine Gegner spielen eins von 184 fertigen Commander-Decks oder eins von deinen. Keine Lust auszusuchen? Lass alle Decks auslosen.",
+      "Verklickt? Im Spiel gegen den Computer kannst du Züge zurücknehmen, auch ganze Runden.",
+      "Auf Deutsch ist jetzt alles deutsch: Kartennamen, Kartentypen und die Kartenbilder, wenn es deine Ausgabe auf Deutsch gibt. Auf Englisch ist alles englisch.",
+      "Brewbinder hat ein neues Logo mit eigenem Maskottchen.",
+      "Brewbinder steht jetzt unter der freien Lizenz GPL-3.0. Durch das Spiel gegen den Computer ist der Download größer als bisher."
+    ],
+    "en": [
+      "New: Play against the computer, right inside Brewbinder. Pick a deck, add 1 to 3 opponents in four strengths, and go. The game enforces the rules, and there's nothing else to install. This replaces the Forge button.",
+      "Your opponents play one of 184 ready-made Commander decks or one of yours. Can't decide? Let Brewbinder pick all decks at random.",
+      "Misclicked? You can undo in games against the computer, even whole turns.",
+      "In German, everything is now German: card names, card types and card images, if your printing exists in German. In English, everything is English.",
+      "Brewbinder has a new logo with its own mascot.",
+      "Brewbinder is now open source under the GPL-3.0 license. Because the game against the computer is included, the download is larger than before."
+    ],
+    "bilder": [
+      [
+        "Play against the computer",
+        "vs-computer.jpg"
+      ],
+      [
+        "Pick your deck and your opponents",
+        "vs-computer-setup.jpg"
+      ],
+      [
+        "Everything in German",
+        "german.jpg"
+      ],
+      [
+        "Your collection",
+        "collection.jpg"
+      ]
+    ]
+  },
+  {
     "version": "3.1.0",
     "de": [
       "Neu: Karten mit dem Handy scannen. QR-Code am PC abscannen, Karten vor die Kamera halten, fertig. Ohne extra App, mit iPhone und Android. Brewbinder erkennt Karte, Ausgabe und mit „Auto“ auch, ob sie deutsch oder englisch ist.",

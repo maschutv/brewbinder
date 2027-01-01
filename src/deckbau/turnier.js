@@ -3,6 +3,7 @@
 
 const { format, legalitaet } = require('../kern/formate.js');
 const { tr, gebietsschema } = require('../kern/sprache.js');
+const { anzeigename } = require('../kern/deutsch.js');
 const { lerneProfil } = require('./profil.js');
 const { istLand, istStandardland } = require('./rollen.js');
 const { bezahlbar, farbsymbole, FARBEN } = require('./manabasis.js');
@@ -109,7 +110,7 @@ function beschreibe(decks, gesamt, alle, idf) {
   for (let i = 1; i <= 7; i++) kurve[i] = schnitt((k) => (!istLand(k) && stufe(k) === i ? 1 : 0));
   return {
     id: vorlage.haupt.size ? [...karten.keys()].filter((k) => !istLand(k)).length + ':' + kern[0][0].id : '',
-    name: `${farbName(farben)} · ${kern[0][0].name.split(' // ')[0].split(',')[0]}`,
+    name: `${farbName(farben)} · ${anzeigename(kern[0][0]).split(' // ')[0].split(',')[0]}`,
     farben, decks: decks.length, anteil: decks.length / alle, besterPlatz: Math.min(...decks.map((d) => (d.liga ? 999 : d.platz ?? 999))),
     karten, kern: kern.slice(0, 6).map(([k]) => k), vorlage, rollen, kurve,
     laender: schnitt((k) => (istLand(k) ? 1 : 0)), kreaturen: schnitt((k) => (istKreatur(k) ? 1 : 0)), listen: decks,

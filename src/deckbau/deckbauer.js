@@ -5,6 +5,7 @@ const { tr, sprache } = require('../kern/sprache.js');
 const kombotext = require('../kern/kombotext.js');
 const { maxKopien, zonenliste } = require('../kern/decks.js');
 const { besitzt } = require('../kern/sammlung.js');
+const { anzeigename } = require('../kern/deutsch.js');
 const { istPlaneswalker, passtZusammen, darfAnfuehren } = require('../kern/kommandeur.js');
 const { planCommander, stufeVon, sinnvollerTausch, istStaple, STUFEN } = require('./commander.js');
 const { archetypen, planTurnier, deckung, zusammenfassen, deckFarben } = require('./turnier.js');
@@ -69,7 +70,7 @@ class Deckbauer {
 
     // dabei: Karten, um die herum gebaut wird
     let fest = dabei.map((id) => this.bank.karte(id)).filter((k) => k && !kommandeure.includes(k));
-    for (const k of fest) if (!pool.includes(k)) hinweise.push(tr`${k.name} passt nicht in dieses Deck: Farben, Format oder Spielstärke lassen die Karte nicht zu.`);
+    for (const k of fest) if (!pool.includes(k)) hinweise.push(tr`${anzeigename(k)} passt nicht in dieses Deck: Farben, Format oder Spielstärke lassen die Karte nicht zu.`);
     fest = fest.filter((k) => pool.includes(k));
     if (kombos) {
       melde(tr('Mögliche Combos in deiner Sammlung werden gesucht …'));
@@ -123,8 +124,8 @@ class Deckbauer {
       }
       return;
     }
-    for (const k of kommandeure) if (!darfAnfuehren(k, formatId)) throw new Error(tr`${k.name} darf in ${f.name} kein Deck anführen.`);
-    if (kommandeure.length === 2 && !passtZusammen(...kommandeure)) throw new Error(tr`${kommandeure[0].name} und ${kommandeure[1].name} dürfen nicht gemeinsam anführen.`);
+    for (const k of kommandeure) if (!darfAnfuehren(k, formatId)) throw new Error(tr`${anzeigename(k)} darf in ${f.name} kein Deck anführen.`);
+    if (kommandeure.length === 2 && !passtZusammen(...kommandeure)) throw new Error(tr`${anzeigename(kommandeure[0])} und ${anzeigename(kommandeure[1])} dürfen nicht gemeinsam anführen.`);
     if (kommandeure.length > 2) throw new Error(tr('Höchstens zwei Commander sind erlaubt.'));
   }
 
@@ -275,7 +276,7 @@ class Deckbauer {
       const fehlt = v.ids.map((id) => this.bank.karte(id)).filter((k) => !imDeck.has(k) && !kommandeure.includes(k) && !bau.laender.some(([l]) => l === k));
       if (fehlt.length !== 1 || v.weitere.length || !fremd.includes(fehlt[0]) || v.beliebt < 200) continue;
       const [k] = fehlt;
-      const partner = v.karten.filter((n) => n !== k.name);
+      const partner = v.ids.filter((id) => id !== k.id).map((id) => anzeigename(this.bank.karte(id)));
       const text = tr`schließt Combo mit ${partner.join(' + ')} (${v.ergebnis.slice(0, 2).map((e) => (sprache() === 'de' ? kombotext.ergebnis(e) : e)).join(' · ')})`;
       if (bekannt.has(k)) bekannt.get(k).kombo ??= text;
       else if (liste.filter((x) => x.nurKombo).length < 6) {
@@ -389,7 +390,7 @@ class Deckbauer {
       if (f.fremd && anzahlErlaubt / d.summe < 0.5) continue;
       typen.push({
         id: a.id, name: a.name, farben: a.farben, anteil: a.anteil, decks: a.decks, besterPlatz: a.besterPlatz === 999 ? null : a.besterPlatz,
-        deckung: d.anteil, da: d.da, summe: d.summe, fehlKosten: d.kosten, kern: a.kern.slice(0, 4).map((k) => ({ name: k.name, druck: k.druck, da: verfuegbar(k) > 0 })),
+        deckung: d.anteil, da: d.da, summe: d.summe, fehlKosten: d.kosten, kern: a.kern.slice(0, 4).map((k) => ({ name: anzeigename(k), druck: k.muster ?? k.druck, da: verfuegbar(k) > 0 })),
       });
     }
     if (!typen.length) throw new Error(tr`Für ${f.name} passt keine der vorhandenen Turnierlisten.`);
@@ -580,8 +581,8 @@ class Deckbauer {
   vorschlagAnsicht(v) {
     const weichen = Map.groupBy(v.ersetztAlle ?? (v.ersetzt ? [v.ersetzt] : []), (k) => k);
     return {
-      karte: v.karte.id, name: v.karte.name, druck: v.karte.druck, typ: v.karte.typ, kosten: v.karte.kosten, mw: v.karte.mw, preis: v.karte.eur, anzahl: v.anzahl,
-      ersetzt: [...weichen].map(([k, l]) => ({ karte: k.id, name: k.name, druck: k.druck, anzahl: l.length })), grund: v.grund, kombo: v.kombo ?? null, rollen: v.karte.rollen, land: Boolean(v.land), side: Boolean(v.side), gc: v.karte.gc, eingebaut: Boolean(v.eingebaut),
+      karte: v.karte.id, name: anzeigename(v.karte), druck: v.karte.muster ?? v.karte.druck, typ: v.karte.typ, kosten: v.karte.kosten, mw: v.karte.mw, preis: v.karte.eur, anzahl: v.anzahl,
+      ersetzt: [...weichen].map(([k, l]) => ({ karte: k.id, name: anzeigename(k), druck: k.muster ?? k.druck, anzahl: l.length })), grund: v.grund, kombo: v.kombo ?? null, rollen: v.karte.rollen, land: Boolean(v.land), side: Boolean(v.side), gc: v.karte.gc, eingebaut: Boolean(v.eingebaut),
     };
   }
 

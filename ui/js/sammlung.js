@@ -39,7 +39,7 @@ function gefiltert() {
   const bit = filter.format ? zustand.format(filter.format).bit : 0;
   return zustand.sammlung.filter((k) => {
     if (woerter.length) {
-      k.such ??= schlicht(`${k.name} ${k.deutsch?.name ?? ''} ${k.typ} ${k.text} ${k.setName} ${k.deck?.name ?? ''}`);
+      k.such ??= schlicht(`${k.name} ${k.englisch} ${k.deutsch?.name ?? ''} ${k.typ} ${k.text} ${k.setName} ${k.deck?.name ?? ''}`);
       k.suchDeutsch ??= deutscheWoerter(k);
       if (!woerter.every((w) => k.such.includes(w) || k.suchDeutsch.includes(` ${w}`))) return false;
     }

@@ -48,11 +48,21 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 
 ![Choosing a commander in the deck builder](docs/images/builder.jpg)
 
-### Playtest and Forge
+### Play against the computer
+- Play any of your decks against 1 to 3 computer opponents, right inside the app. There's nothing else to install
+- The game knows the rules and enforces them: stack, combat, triggers, commander damage
+- Works with Commander decks and with decks without a commander, from 40 cards
+- Your opponents play one of 184 ready-made Commander decks or one of yours, in four strengths. Or let Brewbinder pick all decks at random
+- Undo misclicks, even whole turns, and choose in which phases the game stops for you
+
+![A game of Commander against the computer](docs/images/vs-computer.jpg)
+
+![Picking your deck, the opponents and their strength](docs/images/vs-computer-setup.jpg)
+
+### Playtest
 - Playtest any deck like on Moxfield: opening hand and mulligan, tokens with real pictures, counters, life and a key for everything
 - Point at a card to see it large, and choose yourself how large
 - Play cards face down, and move your cards freely on the battlefield and in your hand
-- Play against the computer with one click in [Forge](https://github.com/Card-Forge/forge), also Commander with up to 5 opponents. No Forge yet? The app shows you how to get it
 
 ![Playtest with battlefield, hand and history](docs/images/playtest.jpg)
 
@@ -74,7 +84,7 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 - Format legality, mana curve, mana sources by color, ramp, card advantage, removal and more
 - Goldfish test with 2,000 simulated games
 
-![Deck with mana curve, roles and the playtest and Forge buttons](docs/images/deck.jpg)
+![Deck with mana curve and roles](docs/images/deck.jpg)
 
 ### Combos
 - Finds the combos in your decks, including decks you import, and shows the cards with pictures and steps
@@ -100,6 +110,11 @@ Brewbinder shows your whole collection with pictures and prices, and builds play
 - When you close the app, it saves your collection and decks to a backup file, and keeps the last 15
 - Restore any of them with one click, or from a file, for example on a new PC
 
+### English or German
+- Switch the language at the bottom left. In German, card names, card types and rules text are German too, and so are the card images if your printing exists in German
+
+![Brewbinder in German](docs/images/german.jpg)
+
 ### And also
 - Undo, redo and duplicate decks
 - Import decks as TXT from ManaBox or Moxfield, or paste a decklist, and copy them back to Moxfield
@@ -113,11 +128,13 @@ Brewbinder runs on Windows.
 2. Start `Brewbinder.exe`. The app is not signed, so Windows may show "Windows protected your PC". Choose "More info", then "Run anyway".
 3. On first start, the app downloads the card data (about 65 MB).
 
+You need about 1 GB of free disk space. Playing against the computer uses around 1.5 GB of memory.
+
 Brewbinder is a test version. If something goes wrong, please [open an issue](https://github.com/maschutv/brewbinder/issues). You can copy a bug report under "About / Report a bug".
 
 ## Your data
 
-Your collection and decks stay on your PC, in the `Daten` folder next to the app. There is no account. The phone scan only works within your home network. To find combos, the app sends card names to Commander Spellbook. Otherwise it only downloads card data, prices, images, decklists and updates.
+Your collection and decks stay on your PC, in the `Daten` folder next to the app. There is no account. The phone scan only works within your home network. To find combos, the app sends card names to Commander Spellbook. Otherwise it only downloads card data, prices, images, decklists and updates. The computer opponent runs entirely on your PC.
 
 ---
 
@@ -146,6 +163,12 @@ Brewbinder zeigt deine ganze Sammlung mit Bildern und Preisen und baut daraus sp
 
 ![Beim Anklicken siehst du, in welche Decks die Karte passt](docs/images/fits-your-decks.jpg)
 
+### Alles auf Deutsch
+- Kartennamen, Kartentypen und Regeltexte sind deutsch, auch im Spiel gegen den Computer. Gibt es deine Ausgabe auf Deutsch, siehst du auch das deutsche Kartenbild
+- Karten und Tokens, die es nie auf Deutsch gab, bleiben englisch
+
+![Brewbinder auf Deutsch](docs/images/german.jpg)
+
 ### Sammlung
 - Alle Karten mit Bild, Preis, Edition, Artwork, Foil, Sprache und Zustand, zum Suchen, Filtern und Gruppieren nach Kartentyp
 - Kartendaten und Bilder von Scryfall, dazu Cardmarket-Preise, die sich täglich aktualisieren
@@ -159,11 +182,19 @@ Brewbinder zeigt deine ganze Sammlung mit Bildern und Preisen und baut daraus sp
 - Dazu Decks für Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Premodern
 - Schlägt fehlende Karten vor, mit Preis und der Karte, die sie ersetzen, auf Wunsch als Cardmarket-Wunschliste
 
-### Testspiel und Forge
+### Gegen den Computer spielen
+- Spiel jedes deiner Decks gegen 1 bis 3 Computergegner, direkt in der App. Du musst nichts weiter installieren
+- Das Spiel kennt die Regeln und achtet darauf: Stapel, Kampf, ausgelöste Fähigkeiten, Commander-Schaden
+- Geht mit Commander-Decks und mit Decks ohne Commander, ab 40 Karten
+- Deine Gegner spielen eins von 184 fertigen Commander-Decks oder eins von deinen, in vier Stärken. Oder du lässt alle Decks auslosen
+- Verklickt? Züge lassen sich zurücknehmen, auch ganze Runden. Und du bestimmst, in welchen Phasen das Spiel für dich anhält
+
+![Eine Partie Commander gegen den Computer](docs/images/vs-computer-de.jpg)
+
+### Testspiel
 - Decks durchspielen wie bei Moxfield: Starthand und Mulligan, Tokens mit echten Bildern, Marken, Leben und eine Taste für alles
 - Mit der Maus auf eine Karte zeigen und sie groß sehen, die Größe stellst du selbst ein
 - Karten verdeckt ausspielen und alles frei auf dem Spielfeld und in der Hand verschieben
-- Mit einem Klick in [Forge](https://github.com/Card-Forge/forge) gegen den Computer spielen, auch Commander mit bis zu 5 Gegnern
 
 ### Stream-Fenster
 - Du spielst auf Twitch oder YouTube? Öffne ein zweites Fenster für deine Zuschauer. Es zeigt Spielfeld, Leben und Verlauf live, deine Handkarten aber nur von hinten
@@ -191,10 +222,18 @@ Brewbinder zeigt deine ganze Sammlung mit Bildern und Preisen und baut daraus sp
 2. `Brewbinder.exe` starten. Die App ist nicht signiert. Zeigt Windows eine Warnung, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
 3. Beim ersten Start werden rund 65 MB Kartendaten geladen.
 
+Du brauchst etwa 1 GB freien Speicherplatz. Beim Spielen gegen den Computer belegt die App rund 1,5 GB Arbeitsspeicher.
+
 Sammlung und Decks bleiben auf deinem PC im Ordner `Daten`, ein Konto gibt es nicht. Der Handyscan funktioniert nur in deinem Heimnetz. Für die Combo-Suche schickt die App Kartennamen an Commander Spellbook. Fehler bitte als [Issue](https://github.com/maschutv/brewbinder/issues) melden.
 
 ---
 
-Card data and images: [Scryfall](https://scryfall.com). Prices: [Cardmarket](https://www.cardmarket.com) via Scryfall. Deck data: [EDHREC](https://edhrec.com), MTGO and [Commander Spellbook](https://commanderspellbook.com). Playing against the computer: [Forge](https://github.com/Card-Forge/forge). Brewbinder is not affiliated with any of them. The screenshots show a demo collection. Notes for developers (German): [ENTWICKLUNG.md](ENTWICKLUNG.md)
+Card data and images: [Scryfall](https://scryfall.com). Prices: [Cardmarket](https://www.cardmarket.com) via Scryfall. Deck data: [EDHREC](https://edhrec.com), MTGO and [Commander Spellbook](https://commanderspellbook.com). The computer opponent is a modified version of [Forge](https://github.com/Card-Forge/forge). Brewbinder is not affiliated with any of them. The screenshots show a demo collection. Notes for developers (German): [ENTWICKLUNG.md](ENTWICKLUNG.md)
+
+## License
+
+Brewbinder is free software under the [GNU General Public License, version 3](LICENSE). It comes without any warranty.
+
+The game against the computer uses a modified version of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0-or-later). [Complete source code of the version in Brewbinder, including all changes](https://github.com/maschutv/brewbinder/releases/tag/spielkern-21). The included Java is [Eclipse Temurin](https://adoptium.net) (GPLv2 with Classpath Exception).
 
 Brewbinder is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.

@@ -1,0 +1,49 @@
+/* Brewbinder-Aussehen für die Spielseite des Kerns (wird nach ihren eigenen Styles eingefügt) */
+:root:root { --bg: #0c1416; --bg-deep: #070d0f; --surface: #142023; --surface-2: #1b2b2e; --surface-3: #22363a; --line: #2c3e3f; --line-bright: #46605f; --text: #f4ecdd; --muted: #a9b1a6; --faint: #7d8a82; --accent: #7a5a2e; --accent-2: #d6a055; --accent-soft: #d6a0551f; --accent-glow: #d6a05530; --brass: linear-gradient(180deg, #ff9c60 0%, #f0803a 55%, #d96a28 100%); --on-brass: #221005; --back-a: #1f4a52; --back-b: #1a3e45; --back-edge: #7a5a2e; --zone-command: #d6a055; --zone-library: #5fa8a0; --panel: #101b1ed9; --panel-edge: #46605f; }
+html body, html body button, html body input, html body select, html body textarea { font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif; }
+html:root #match { --table: #1d4048; --table-deep: #0a1416; --side-w: 300px; }
+html:root[data-playmat=""] #match::after { background: radial-gradient(85% 75% at 50% 46%, #17343b99 0%, #0b1a1ee6 70%, #070e10f2 100%), url('__LEDER__') center / 220px; }
+html:root #match::before { background: radial-gradient(70% 55% at 50% 100%, #d6a05514, transparent 70%); }
+#prompt, #match .side-panel { border-radius: 12px; }
+#prompt .buttons button { text-transform: none !important; letter-spacing: 0 !important; font-size: 15px !important; font-weight: 650 !important; min-height: 42px !important; }
+#prompt .message { font-size: 14.5px !important; line-height: 1.45 !important; }
+#prompt .step { text-transform: none !important; letter-spacing: 0 !important; font: 600 16px/1.3 'Sitka Heading', Constantia, Georgia, serif !important; }
+#game-over .word, #game-over .bar-word, .turn-banner, #turn-banner { font-family: 'Sitka Heading', Constantia, Georgia, serif !important; letter-spacing: 0.04em !important; text-transform: none !important; }
+#match .avatar img.portrait { object-fit: cover; }
+#prompt .buttons .cancel { font-size: 13px !important; padding: 0 7px !important; white-space: nowrap; }
+html:root #prompt { z-index: 50; background: #101b1ef5; }
+/* Phasenliste rechts: links der Name (Klick = bis dahin passen), daneben Haltepunkte für dich und die Gegner */
+#phase-list { flex: none; display: grid; grid-template-columns: 1fr 44px 58px; align-items: center; gap: 1px 0; padding: 8px 10px 10px 12px; border: 1px solid var(--line-bright); border-radius: 12px; background: #101b1ef5; }
+#phase-list .title { font: 600 15px/1.3 'Sitka Heading', Constantia, Georgia, serif; color: var(--accent-2); }
+#phase-list .who { font-size: 12px; text-align: center; color: var(--muted); }
+#phase-list[data-turn=mine] .who.mine, #phase-list[data-turn=theirs] .who.theirs { color: var(--text); font-weight: 650; }
+#phase-list .phase-name { display: flex; align-items: center; gap: 8px; height: 23px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font-size: 13px; text-align: left; white-space: nowrap; }
+#phase-list .phase-name .glyph { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: .75; flex: none; }
+#phase-list .phase-name:hover { background: var(--surface-3); }
+#phase-list .phase-name.now { background: var(--brass); color: var(--on-brass); font-weight: 650; }
+#phase-list .phase-name.marked { box-shadow: inset 0 0 0 1.5px var(--accent-2); }
+#phase-list .phase-stop { justify-self: center; display: grid; place-items: center; width: 34px; height: 23px; padding: 0; border: 0; background: none; }
+#phase-list .phase-stop::before { content: ''; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line-bright); box-sizing: border-box; }
+#phase-list .phase-stop:hover::before { border-color: var(--text); }
+#phase-list .phase-stop.on::before { background: var(--accent-2); border-color: var(--accent-2); }
+#phase-list .my-turn { grid-column: 1 / -1; min-height: 30px; margin-top: 7px; border-radius: 8px; font-size: 13px; }
+#phase-list .my-turn.on { background: var(--brass); color: var(--on-brass); }
+#match.side-folded #phase-list { display: none; }
+@media (max-height: 820px) { #phase-list .phase-name, #phase-list .phase-stop { height: 20px; } }
+/* Weiter über die ganze Breite, darunter Zug beenden, darunter Rückgängig */
+#prompt .take-back { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 6px; border-radius: 8px; font-size: 13.5px; font-weight: 600; }
+#prompt .take-back[hidden] { display: none; }
+#prompt .take-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#prompt .take-back kbd { opacity: .6; font-size: 11px; }
+#match .tools .undo { display: none; }
+#prompt .buttons { flex-direction: column; gap: 6px !important; }
+#prompt .buttons button { width: 100%; border-radius: 8px !important; }
+/* Zurück zu Brewbinder */
+#bb-zurueck { position: fixed; z-index: 45; top: 8px; right: 78px; padding: 3px 11px; border: 1px solid var(--line-bright); border-radius: 7px; background: #101b1ecc; color: var(--muted); font-size: 12.5px; text-transform: none; letter-spacing: 0; }
+#bb-zurueck:hover { color: var(--text); border-color: var(--accent-2); }
+#bb-frage { max-width: 420px; padding: 24px 26px; border: 1px solid var(--line-bright); border-radius: 14px; background: #101b1e; color: var(--text); font-size: 15px; }
+#bb-frage::backdrop { background: #060b0cb0; }
+#bb-frage p { margin: 0 0 18px; }
+#bb-frage div { display: flex; gap: 10px; }
+#bb-frage button { padding: 8px 18px; border: 1px solid var(--line-bright); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 14px; }
+#bb-frage .bb-ja { background: var(--brass); border-color: transparent; color: var(--on-brass); font-weight: 650; }

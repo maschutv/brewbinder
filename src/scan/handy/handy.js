@@ -55,7 +55,7 @@ function zeige(s) {
   if (!letzte) return;
   const bild = `bild/${letzte.druck}`;
   if ($('bild').getAttribute('src') !== bild) $('bild').src = bild;
-  text($('name'), letzte.deutsch ?? letzte.name);
+  text($('name'), letzte.name);
   text($('edition'), `${letzte.sprache.toUpperCase()} · ${letzte.set.toUpperCase()} ${letzte.nummer} · ${letzte.setName}${letzte.foil === 'normal' ? '' : ` · ${T.foil}`}`);
   text($('unklar'), letzte.prueft ? '' : [!letzte.sicher && T.pruefen, !letzte.spracheSicher && T.spracheUnklar].filter(Boolean).join(' · '));
   text($('anzahl'), String(letzte.anzahl));
@@ -135,7 +135,7 @@ function rueckmeldung(s) {
     navigator.vibrate?.(40);
   }
   rahmen.classList.toggle('da', s.art !== 'nichts' || jetzt < zeigeBis);
-  text($('hinweis'), s.art !== 'nichts' || jetzt < zeigeBis ? `✓ ${s.letzte?.deutsch ?? s.letzte?.name ?? ''}` : T.halte);
+  text($('hinweis'), s.art !== 'nichts' || jetzt < zeigeBis ? `✓ ${s.letzte?.name ?? ''}` : T.halte);
 }
 
 async function schleife() {
@@ -221,7 +221,7 @@ $('foto').onchange = async (e) => {
     c.getContext('2d').drawImage(bild, (BREITE - bild.width * f) / 2, (HOEHE - bild.height * f) / 2, bild.width * f, bild.height * f);
     const s = await frage('scan?foto', await alsJpeg(c));
     zeige(s);
-    text($('problem'), s.art === 'neu' ? `✓ ${s.letzte.deutsch ?? s.letzte.name}` : T.nichts);
+    text($('problem'), s.art === 'neu' ? `✓ ${s.letzte.name}` : T.nichts);
   } catch {
     text($('problem'), T.weg);
   }

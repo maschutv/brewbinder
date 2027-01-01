@@ -3,5 +3,6 @@ dist/
 App/
 Weitergabe/
 daten-entwicklung/
+spielkern/
 *.csv
 *.log

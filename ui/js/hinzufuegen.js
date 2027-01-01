@@ -1,7 +1,7 @@
 // Dialog „Karten hinzufügen“: Karte suchen, Druck wählen, Ausführung angeben. Bleibt für die nächste Karte offen.
 
 import { tr } from './sprache.js';
-import { mtg, h, setze, kartenbild, dialog, melde, versuche, verzoegert, nurLetzte, verbergeVorschau } from './basis.js';
+import { mtg, h, setze, zweitzeile, kartenbild, dialog, melde, versuche, verzoegert, nurLetzte, verbergeVorschau } from './basis.js';
 import { zustand } from './zustand.js';
 import { druckwahl } from './druckwahl.js';
 import { bereiteDecksVor, passtInDecks } from './passung.js';
@@ -19,7 +19,7 @@ export function oeffneHinzufuegen(id = null, name = '') {
       treffer.querySelector('[aria-current]')?.removeAttribute('aria-current');
       e.currentTarget.setAttribute('aria-current', 'true');
       waehleKarte(k.karte, k.name);
-    } }, kartenbild(k.druck, k.name, { groesse: 'thumb' }), h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ)), k.besitz > 0 && h('span', { class: 'hat' }, `${k.besitz}×`))));
+    } }, kartenbild(k.druck, k.name, { groesse: 'thumb' }), h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, zweitzeile(k))), k.besitz > 0 && h('span', { class: 'hat' }, `${k.besitz}×`))));
     if (!liste.length) setze(treffer, h('p', { class: 'leise' }, tr`Keine Karte mit dem Namen „${text}“ gefunden.`));
   };
   const eingabe = h('input', { type: 'search', placeholder: tr('Kartenname'), value: name, 'aria-label': tr('Kartenname'), oninput: verzoegert((e) => {

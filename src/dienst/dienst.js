@@ -23,11 +23,21 @@ const { liesTokens } = require('../kern/tokens.js');
 const { Preisverlauf } = require('../kern/preisverlauf.js');
 const { Radar } = require('../deckbau/radar.js');
 const { Passung } = require('../deckbau/passung.js');
+const { kernName } = require('../gegner/deckdatei.js');
+const { anzeigename } = require('../kern/deutsch.js');
+const { typzeileDeutsch } = require('../kern/typzeile.js');
+const { liesDruckbilder } = require('../kern/druckbilder.js');
 
 const { ordner } = workerData;
 const kartenOrdner = path.join(ordner, 'Kartendaten');
 const bank = new Kartenbank(kartenOrdner);
-bank.laden();
+let bildAufDeutsch = new Map(); // Druck → deutsches Bild derselben Ausgabe; in der englischen App leer
+function ladeBank() {
+  bank.laden();
+  bildAufDeutsch = sprache() === 'de' ? bank.deutscheBilder(liesDruckbilder(kartenOrdner)) : new Map();
+  parentPort.postMessage({ ereignis: 'bildtausch', bilder: bildAufDeutsch });
+}
+ladeBank();
 const decks = new Decks(ordner, bank);
 const sammlung = new Sammlung(ordner, bank, () => decks.eigeneKarten());
 let wartenderImport = null; // gelesene Sammlungsdatei, bis der Nutzer entscheidet, wie sie übernommen wird
@@ -54,14 +64,34 @@ const tokenkatalog = () => (katalog ??= liesTokens(kartenOrdner).tokens);
 
 const melde = (text) => parentPort.postMessage({ ereignis: 'fortschritt', text });
 
+// ---------- Gegen den Computer spielen ----------
+
+const nachKernName = (name) => bank.nachName.get(normal(name)) ?? bank.nachName.get(normal(name.split(' // ')[0]));
+const musterbild = (k) => k?.muster ?? k?.druck ?? null;
+/** Die Karte, deren Bild für das Deck steht: der Commander, sonst die auffälligste. liste: [{ k, anzahl }] */
+const gesichtVon = (liste) => liste.filter((e) => !e.k.rollen.includes('land')).sort((a, b) => b.anzahl * b.k.mw - a.anzahl * a.k.mw)[0]?.k;
+
+/** Wie lässt sich das Deck gegen den Computer spielen? { art: commander oder klassisch } oder { grund } */
+function spielart(d) {
+  const karten = d.karten.filter((e) => e.zone === 'haupt' || e.zone === 'kommandeur').reduce((s, e) => s + e.anzahl, 0);
+  const mitCommander = d.karten.some((e) => e.zone === 'kommandeur');
+  if (d.format === 'oathbreaker') return { grund: tr('Oathbreaker-Decks kann der Computer nicht spielen.') };
+  if (format(d.format).kommandeur && !mitCommander) return { grund: tr('In diesem Deck fehlt noch der Commander.') };
+  if (karten < 40) return { grund: tr('Das Deck braucht mindestens 40 Karten.') };
+  return { art: mitCommander ? 'commander' : 'klassisch' };
+}
+
 // ---------- Ansichten für die Oberfläche ----------
+
+/** In der englischen App: der deutsche Name, wenn die Karte nur über ihn gefunden wurde. */
+const fremderName = (k, text) => (sprache() === 'de' ? null : bank.deutscherTreffer(k, text));
 
 function kartenAnsicht(k, bestand) {
   const eigen = bestand.get(k.id);
-  const druck = bank.drucke.get(eigen?.druck ?? k.druck);
+  const druck = bank.drucke.get(eigen?.druck ?? k.muster ?? k.druck);
   const besitz = besitzt(bestand, k);
   return {
-    karte: k.id, name: k.name, kosten: k.kosten, mw: k.mw, typ: k.typ, druck: druck?.id ?? k.druck, rueck: druck?.rueck ?? k.rueck,
+    karte: k.id, name: anzeigename(k), englisch: k.name, kosten: k.kosten, mw: k.mw, typ: k.typ, typDeutsch: sprache() === 'de' ? typzeileDeutsch(k.typ) : null, druck: druck?.id ?? k.druck, rueck: druck?.rueck ?? k.rueck,
     foil: eigen?.foil ?? 'normal', rollen: k.rollen, preis: k.eur, gc: k.gc, ident: k.ident, besitz: besitz === Infinity ? null : besitz,
   };
 }
@@ -88,7 +118,7 @@ function mitDrucken(deck) {
       if (n) teile.push({ ...e, druck: x.druck, foil: x.foil, anzahl: n });
       offen -= n;
     }
-    return offen ? [...teile, { ...e, druck: bank.karte(e.karte)?.druck, anzahl: offen }] : teile;
+    return offen ? [...teile, { ...e, druck: musterbild(bank.karte(e.karte)) ?? undefined, anzahl: offen }] : teile;
   })) };
 }
 
@@ -127,9 +157,9 @@ function komboAnsicht(liste) {
   const deutsch = sprache() === 'de';
   return liste.map(({ ids, weitere, ergebnis, text }) => {
     const karten = ids.map((id) => bank.karte(id));
-    const aus = { weitere, ergebnis, text, karten: karten.map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: deutsch ? k.deutsch.namen.join(' // ') || null : null })) };
+    const aus = { weitere, ergebnis, text, karten: karten.map((k) => kartenAnsicht(k, bestand)) };
     if (!deutsch) return aus;
-    const ablauf = kombotext.uebersetzeAblauf(text, karten.map((k) => ({ en: k.name, de: k.deutsch.namen.join(' // ') || null })));
+    const ablauf = kombotext.uebersetzeAblauf(text, karten.map((k) => ({ en: k.name, de: anzeigename(k) === k.name ? null : anzeigename(k) })));
     return { ...aus, weitere: weitere.map(kombotext.vorlage), ergebnis: ergebnis.map(kombotext.ergebnis), text: ablauf.text, offen: ablauf.offen, original: text };
   });
 }
@@ -186,7 +216,7 @@ const METHODEN = {
         if (m.fehler) fehler(new Error(m.fehler));
         if (m.fertig) {
           haltePreiseFest(); // Neue Karten bekommen noch den alten Preis, damit sich ein Unterschied zeigt.
-          bank.laden();
+          ladeBank();
           katalog = null;
           haltePreiseFest();
           fertig(m.fertig);
@@ -205,7 +235,7 @@ const METHODEN = {
     const k = bank.karte(id);
     if (!k) throw new Error(tr('Karte nicht gefunden.'));
     return {
-      ...kartenAnsicht(k, sammlung.bestand()), text: k.text, sta: k.sta, wid: k.wid, loy: k.loy, rang: k.rang, kommandeur: k.kommandeur,
+      ...kartenAnsicht(k, sammlung.bestand()), text: k.text, textDeutsch: (sprache() === 'de' && k.deutsch.text) || null, sta: k.sta, wid: k.wid, loy: k.loy, rang: k.rang, kommandeur: k.kommandeur,
       legal: FORMATE.filter((f) => f.legal).map((f) => ({ id: f.id, name: f.name, stand: legalitaet(k, f.id) })),
       decks: decks.liste.filter((d) => d.karten.some((e) => e.karte === id)).map((d) => ({ id: d.id, name: d.name })),
     };
@@ -215,7 +245,7 @@ const METHODEN = {
 
   suche: (text, { format: formatId = null, nurSammlung = false } = {}) => {
     const bestand = sammlung.bestand();
-    return bank.sucheNamen(String(text), { formatId, filter: nurSammlung ? (k) => bestand.has(k.id) : null, anzahl: 24 }).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, String(text)) }));
+    return bank.sucheNamen(String(text), { formatId, filter: nurSammlung ? (k) => bestand.has(k.id) : null, anzahl: 24 }).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: fremderName(k, String(text)) }));
   },
 
   einfuegen: (e) => sammlung.einfuegen(e),
@@ -244,7 +274,7 @@ const METHODEN = {
     const d = bank.drucke.get(id);
     const k = d && bank.karte(d.karte);
     if (!k) throw new Error(tr('Dieser Druck ist nicht in der Kartenbank.'));
-    return { karte: k.id, name: k.name, deutsch: sprache() === 'de' ? k.deutsch.namen[0] ?? null : null, set: d.set, setName: bank.setName(d.set), nr: d.nr, finish: d.finish, eur: d.eur, eurFoil: d.eurFoil };
+    return { karte: k.id, name: anzeigename(k), englisch: k.name, set: d.set, setName: bank.setName(d.set), nr: d.nr, finish: d.finish, eur: d.eur, eurFoil: d.eurFoil };
   },
   /** Der deutsche Druck derselben Ausgabe zum Vergleichen der Sprache. id = null: Es gibt keinen oder Scryfall hat kein Bild davon. */
   scanDeutsch: async (id) => {
@@ -311,14 +341,49 @@ const METHODEN = {
       return { datei, text: alsText(mitDrucken(d), bank, { mitDruck: true }) };
     });
   },
-  /** Decks für Forge: Name, Format und je Karte Name, Aufbau und Edition des Drucks. ids = null: alle */
-  forgeDecks: (ids = null) => (ids ? ids.map((id) => decks.hole(id)) : decks.liste).map((d) => ({
-    name: d.name, format: d.format,
-    karten: mitDrucken(d).karten.filter((e) => e.zone !== 'vielleicht').map((e) => {
+  /** Decks für das Spiel gegen den Computer. fertig: die fertigen Decks des Spielkerns, { commander, klassisch } */
+  spielDecks: (fertig) => {
+    brauchtBank();
+    const aus = { commander: { eigene: [], fertige: [] }, klassisch: { eigene: [], fertige: [] }, gesperrt: {} };
+    const ident = (karten) => 'WUBRG'.split('').filter((f) => karten.some((k) => k.ident.includes(f))).join('');
+    for (const d of [...decks.liste].sort((a, b) => b.geaendert.localeCompare(a.geaendert))) {
+      const { art, grund } = spielart(d);
+      if (!art) {
+        aus.gesperrt[d.id] = grund;
+        continue;
+      }
+      const voll = d.karten.map((e) => ({ ...e, k: bank.karte(e.karte) })).filter((e) => e.k && (e.zone === 'haupt' || e.zone === 'kommandeur'));
+      const chef = voll.filter((e) => e.zone === 'kommandeur').map((e) => e.k);
+      aus[art].eigene.push({ id: d.id, name: d.name, chef: chef.map(anzeigename), ident: ident(voll.map((e) => e.k)), bild: musterbild(chef[0] ?? gesichtVon(voll)) });
+    }
+    for (const art of ['commander', 'klassisch']) {
+      aus[art].fertige = fertig[art].map(({ name, kurz, jahr, chef, karten }) => {
+        const voll = karten.map((e) => ({ k: nachKernName(e.name), anzahl: e.anzahl })).filter((e) => e.k);
+        const chefs = chef.map(nachKernName).filter(Boolean);
+        return { name, kurz, jahr, chef: chef.map((n, i) => (chefs[i] ? anzeigename(chefs[i]) : n)), ident: ident(voll.map((e) => e.k)), bild: musterbild(chefs[0] ?? gesichtVon(voll)) };
+      }).sort((a, b) => b.jahr.localeCompare(a.jahr) || a.kurz.localeCompare(b.kurz));
+    }
+    return aus;
+  },
+  /** Ein Deck für den Spielkern: je Karte Name, Aufbau und Edition des Drucks */
+  spielDeck: (id) => {
+    const d = decks.hole(id);
+    return { name: d.name, karten: mitDrucken(d).karten.filter((e) => e.zone === 'haupt' || e.zone === 'kommandeur').map((e) => {
       const k = bank.karte(e.karte);
       return { name: k?.name ?? '?', layout: k?.layout ?? 'normal', anzahl: e.anzahl, zone: e.zone, set: bank.drucke.get(e.druck)?.set ?? null };
-    }),
-  })),
+    }) };
+  },
+  /** Welcher Druck einer Karte im Spiel zu sehen ist: { Kartenname: Druck-Id }. In der deutschen App ein deutscher, sonst der eigene. */
+  spielBilder: (ids, namen) => {
+    const wuensche = ids.flatMap((id) => mitDrucken(decks.hole(id)).karten).map((e) => ({ k: bank.karte(e.karte), druck: e.druck }))
+      .concat(namen.map((n) => ({ k: nachKernName(n) }))).filter((w) => w.k);
+    const aus = {};
+    for (const { k, druck } of wuensche) {
+      const id = bildAufDeutsch.get(druck) ?? (bildAufDeutsch.size ? bildAufDeutsch.get(k.muster ?? k.druck) : null) ?? druck;
+      if (id) aus[kernName(k)] ??= id;
+    }
+    return aus;
+  },
   /** Vorschau für ausgewählte Textdateien; gespeichert wird erst mit deckImport. dateien: [{ name, daten: Uint8Array }] */
   deckdateien: (dateien) => {
     brauchtBank();
@@ -369,13 +434,13 @@ const METHODEN = {
     const alle = text.trim().length >= 2
       ? bank.sucheNamen(text, { anzahl: 80, filter: (k) => (!nurSammlung || bestand.has(k.id)) && passt(k) })
       : (nurSammlung ? [...bestand.keys()].map((id) => bank.karte(id)) : bank.karten).filter((k) => k && passt(k)).sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).slice(0, nurSammlung ? 2000 : 200);
-    return alle.map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, text), partner: kannPartner(k) }));
+    return alle.map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: fremderName(k, text), partner: kannPartner(k) }));
   },
   signaturzauber: ({ oathbreaker, text = '' }) => {
     const bestand = sammlung.bestand();
     const ident = bank.karte(oathbreaker).ident;
     return [...bestand.keys()].map((id) => bank.karte(id)).filter((k) => k && /\b(Instant|Sorcery)\b/.test(k.typ) && legalitaet(k, 'oathbreaker') === 'ja' && [...k.ident].every((c) => ident.includes(c)) && (k.such.includes(normal(text)) || bank.deutscherTreffer(k, text)))
-      .sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: bank.deutscherTreffer(k, text) }));
+      .sort((a, b) => (a.rang ?? 9e9) - (b.rang ?? 9e9)).map((k) => ({ ...kartenAnsicht(k, bestand), deutsch: fremderName(k, text) }));
   },
   themen: async (ids) => {
     try {
@@ -390,7 +455,7 @@ const METHODEN = {
     brauchtBank();
     const { liste, alle, offen } = await radar.rangliste(o, melde);
     const bestand = sammlung.bestand();
-    return { alle, offen, liste: liste.map((e) => ({ ...kartenAnsicht(e.karte, bestand), punkte: e.punkte, kern: e.kern, fehlt: e.fehlt.map((k) => ({ name: k.name, preis: k.eur })) })) };
+    return { alle, offen, liste: liste.map((e) => ({ ...kartenAnsicht(e.karte, bestand), punkte: e.punkte, kern: e.kern, fehlt: e.fehlt.map((k) => ({ name: anzeigename(k), preis: k.eur })) })) };
   },
   /**
    * In welche der eigenen Commander-Decks passt eine Karte? decks: Zahl der verglichenen Decks

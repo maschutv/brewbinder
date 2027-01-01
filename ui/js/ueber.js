@@ -72,5 +72,5 @@ export async function zeigeUeber() {
     h('small', {}, tr('Der Bericht enthält Programm- und Windows-Version, Anzahl der Karten und die letzten Fehlermeldungen. Deine Sammlung und deine Decks sind nicht enthalten.')),
     h('h3', {}, tr('Rechtliches')),
     h('p', {}, 'Brewbinder is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.'),
-    h('small', {}, tr('Kartendaten und Bilder: Scryfall. Deckdaten: EDHREC, MTGO und Commander Spellbook. Brewbinder gehört zu keinem dieser Anbieter.'))), { beimSchliessen: () => document.removeEventListener('update-stand', beiStand) });
+    h('small', {}, tr('Kartendaten und Bilder: Scryfall. Deckdaten: EDHREC, MTGO und Commander Spellbook. Der Computergegner ist eine angepasste Fassung von Forge (Lizenz GPL-3.0). Brewbinder gehört zu keinem dieser Anbieter.'))), { beimSchliessen: () => document.removeEventListener('update-stand', beiStand) });
 }

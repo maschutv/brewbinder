@@ -7,6 +7,7 @@ const path = require('node:path');
 const { liesJson, schreibeJson, sichere } = require('./speicher.js');
 const { liesCsv, schreibeCsv, MANABOX_KOPF, MOXFIELD_KOPF } = require('./csv.js');
 const { hole } = require('./netz.js');
+const { anzeigename } = require('./deutsch.js');
 const { istStandardland } = require('../deckbau/rollen.js');
 
 const FOIL = new Set(['normal', 'foil', 'etched']);
@@ -110,7 +111,7 @@ class Sammlung {
       const k = d && this.bank.karte(d.karte);
       return {
         uid: e.uid, deck: e.deck ?? null, anzahl: e.anzahl, foil: e.foil, zustand: e.zustand, sprache: e.sprache, seit: e.hinzugefuegt, kauf: e.kaufpreis,
-        druck: e.druck, name: k?.name ?? e.name, karte: k?.id ?? null, set: d?.set ?? e.set.toLowerCase(), setName: e.setName || this.bank.setName(d?.set ?? e.set.toLowerCase()),
+        druck: e.druck, name: k ? anzeigename(k) : e.name, englisch: k?.name ?? e.name, karte: k?.id ?? null, set: d?.set ?? e.set.toLowerCase(), setName: e.setName || this.bank.setName(d?.set ?? e.set.toLowerCase()),
         nr: e.nr || d?.nr || '', seltenheit: d?.seltenheit ?? e.seltenheit, rueck: d?.rueck ?? false, preis: this.preis(e),
         mw: k?.mw ?? 0, typ: k?.typ ?? '', farben: k?.farben ?? '', ident: k?.ident ?? '', text: k?.text ?? '', deutsch: k ? { name: k.deutsch.namen.join(' '), text: `${k.deutsch.typ} ${k.deutsch.text}` } : null,
         legal: k?.legal ?? 0, beschr: k?.beschr ?? 0, kommandeur: k?.kommandeur ?? false, rang: k?.rang ?? null,

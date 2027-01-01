@@ -18,6 +18,14 @@ jobs:
           node-version: 24
       - name: Tag passt zur Version
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      # Der Spielkern für „Gegen Computer spielen“ liegt fertig gebaut in einer eigenen Veröffentlichung, siehe ENTWICKLUNG.md.
+      - name: Spielkern holen und prüfen
+        run: |
+          N=$(node -p "require('./spielkern.json').nummer")
+          curl -fsSL --retry 3 -o spielkern.zip "https://github.com/$GITHUB_REPOSITORY/releases/download/spielkern-$N/spielkern-$N.zip"
+          echo "$(node -p "require('./spielkern.json').sha256") *spielkern.zip" | sha256sum -c
+          /c/Windows/System32/tar.exe -xf spielkern.zip
+          test -f spielkern/spielkern.jar && spielkern/java/bin/java.exe -version
       - run: npm ci
       - run: npm test
       - run: npm run paket

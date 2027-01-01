@@ -3,6 +3,7 @@
 
 const path = require('node:path');
 const { liesJson, schreibeJson } = require('./speicher.js');
+const { anzeigename } = require('./deutsch.js');
 
 const TAGE = 31; // So viele Preistage bleiben je Karte erhalten; der Gesamtwert bleibt immer.
 const WOCHE = 7 * 86400000;
@@ -86,7 +87,7 @@ class Preisverlauf {
       const neu = preise[k]?.[jetzt] ?? null;
       const druck = this.bank.drucke.get(k.replace('*', ''));
       if (alt === null || neu === null || !druck || Math.abs(neu - alt) < KLEINIGKEIT) continue;
-      liste.push({ druck: druck.id, karte: druck.karte, name: this.bank.karte(druck.karte).name, set: this.bank.setName(druck.set), foil: k.endsWith('*'), anzahl: n, alt, neu });
+      liste.push({ druck: druck.id, karte: druck.karte, name: anzeigename(this.bank.karte(druck.karte)), set: this.bank.setName(druck.set), foil: k.endsWith('*'), anzahl: n, alt, neu });
     }
     const sortiert = (richtung) => liste.filter((x) => (x.neu - x.alt) * richtung > 0).sort((a, b) => Math.abs(b.neu - b.alt) * b.anzahl - Math.abs(a.neu - a.alt) * a.anzahl).slice(0, anzahl);
     return { ...ergebnis, seit: tage[damals], gewinner: sortiert(1), verlierer: sortiert(-1) };

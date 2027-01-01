@@ -46,7 +46,7 @@ export async function oeffneScannen() {
   const zeile = (k, fraglich = offen(k)) => h('li', {},
     mitVorschau(kartenbild(k.druck, k.name, { groesse: 'thumb' }), k.druck),
     h('div', {},
-      h('strong', {}, k.deutsch ?? k.name), k.deutsch && k.deutsch !== k.name && h('small', {}, k.name),
+      h('strong', {}, k.name), k.englisch !== k.name && h('small', {}, k.englisch),
       h('span', {}, `${k.setName} · ${k.nummer} · ${nameAus(FOIL, k.foil)} · ${nameAus(SPRACHEN, k.sprache)} · ${euro(k.preis)}`),
       k.prueft ? h('small', {}, tr('Edition und Sprache werden verglichen …')) : fraglich && h('small', { class: 'warn' }, [!k.sicher && tr('Diese Karte gibt es mit demselben Bild in mehreren Editionen. Bitte kurz prüfen.'), !k.spracheSicher && tr('Die Sprache war nicht sicher zu erkennen.')].filter(Boolean).join(' '))),
     h('div', { class: 'scanknoepfe' },

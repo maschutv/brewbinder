@@ -29,13 +29,19 @@ npm run paket    # baut ein ZIP zum Weitergeben nach Weitergabe (ohne eigene Dat
 | `src/kern` | Kartendaten, Sammlung, Decks, Formate, Netzzugriff |
 | `src/scan` | Karten mit dem Handy scannen: Bilderkennung, Webserver fürs WLAN, Handyseite |
 | `src/deckbau` | Rollen, Profil, Optimierer, Manabasis, Simulation, Turnierauswertung |
+| `src/gegner` | Spiel gegen den Computer: Spielkern steuern, deutsche Kartenbilder, Spielseite |
+| `spielkern` | der fertige Spielkern (nicht in Git, siehe unten) |
 | `ui` | Oberfläche |
 
 Texte der Oberfläche stehen auf Deutsch im Quelltext und laufen durch `tr(…)`; die englische Fassung steht in `src/kern/en.json`. Ein Test meldet fehlende und überzählige Übersetzungen. Begriffe folgen den deutschen Magic-Karten und dem Sprachgebrauch der Spieler.
 
-## Deutsche Suche
+## Deutsche Karten
 
 `src/kern/deutsch.json.gz` enthält die gedruckten deutschen Namen, Typen und Regeltexte (Quelle: Scryfall). `node tools/deutsch.js` erzeugt die Datei neu; das lohnt sich vor einer Veröffentlichung, wenn neue Sets erschienen sind. Dazwischen holt die App neuere deutsche Karten selbst, sobald man die Kartendaten aktualisiert.
+
+In der deutschen App heißen alle Karten deutsch: `anzeigename(k)` in `src/kern/deutsch.js` ist der Name für die Oberfläche, `k.name` bleibt englisch und gilt für Suche, Kauflisten, Links und Dateien. Antworten des Dienstes enthalten beides (`name`, `englisch`).
+
+`src/kern/deutschbilder.json.gz` sagt, welche Ausgabe es auch auf Deutsch gibt und welche Id ihr Bild hat (`node tools/deutschbilder.js`, etwa 6 Minuten). Getauscht wird an einer einzigen Stelle, im Protokoll `karte://` in `main.js`: dieselbe Ausgabe auf Deutsch, sonst bleibt das englische Bild, damit das Artwork stimmt. Für Karten, die man nicht besitzt, wählt `k.muster` gleich eine Ausgabe mit deutschem Bild. Der Scanner vergleicht weiter mit den echten Bildern beider Sprachen.
 
 ## Karten mit dem Handy scannen
 
@@ -70,3 +76,30 @@ Commander Spellbook liefert Abläufe und Ergebnisse nur auf Englisch. So bleiben
 Das Testspiel kann ein zweites Fenster für Zuschauer öffnen (`ui/stream.html`, `ui/js/stream.js`, eigenes `preload-stream.js` ohne Zugriff auf Daten). Den Stand dafür baut `zuschauersicht()` in `ui/js/spielsicht.js`: Von Hand, Bibliothek und verdeckten Karten enthält er nur Anzahlen, nie Namen oder Bilder. Alles Neue, das die Zuschauer sehen sollen, muss durch diese Funktion; ein Test in `test/spiel.test.js` prüft, dass kein verborgener Name herauskommt.
 
 Sobald das Fenster einmal offen war, ist das Hauptfenster bis zum Programmende mit `setContentProtection` vor Aufnahmen geschützt. Das bleibt auch nach dem Schließen so, weil OBS bei einer fehlenden Quelle auf ein anderes Fenster desselben Programms ausweichen kann.
+
+## Gegen den Computer spielen
+
+Der Spielkern ist eine angepasste Fassung von [Forge](https://github.com/Card-Forge/forge) (GPL-3.0). Er läuft als unsichtbares Java-Programm, lauscht nur auf diesem PC und liefert die Spielseite. `src/gegner/gegner.js` startet ihn und legt die Spielseite als eigene, abgeschottete Ansicht über das Fenster.
+
+```
+cd ../brewbinder-gegner/forge
+mvn -o -q -DskipTests -Dcheckstyle.skip -Pweb -Dspielkern=spielkern-N -pl forge-gui-web -am install   # N bei jedem Bau erhöhen
+cd ../../mtg-sammlung
+node tools/spielkern.js     # stellt spielkern/ aus dem neuesten Bau zusammen (rund 150 MB)
+```
+
+`spielkern/` ist zu groß für Git. Für GitHub gibt es deshalb je Spielkern eine eigene Veröffentlichung `spielkern-N` (als Vorabversion, damit die App sie nicht für ein Update hält) mit zwei Dateien:
+
+- `spielkern-N.zip`: der fertige Ordner. Der automatische Bau holt ihn und prüft ihn gegen Nummer und Prüfsumme in `spielkern.json`.
+- `spielkern-N-quelltext.zip`: der vollständige Quelltext mit allen Änderungen. Den verlangt die GPL, also nie weglassen.
+
+`python tools/spielkern-paket.py` erzeugt beide Dateien in `dist/` und trägt die Prüfsumme ein. Erst diese Veröffentlichung anlegen, dann den Versions-Tag setzen.
+
+- Einstellungen, Protokolle und Kartenbilder des Kerns liegen in `Daten/Computergegner`. Ein installiertes Forge bleibt unberührt.
+- Sprache: Der Kern startet in der Sprache der App. Auf Deutsch zeigt er zu jeder Karte das Bild eines deutschen Drucks, am liebsten derselben Ausgabe (siehe „Deutsche Karten“). Karten ohne deutschen Druck und alle Tokens bleiben englisch.
+- Deutsche Kartentexte im Spiel: `prompts-de-DE.txt` (Fragen) und `sentences-de-DE.txt` (ganze Sätze) in `forge-gui/res/languages`. Ein fehlender Satz lässt sich dort als Zeile `Englisch|Deutsch` ergänzen, dafür reicht danach `node tools/spielkern.js`.
+- Das mitgelieferte Java ist Eclipse Temurin (frei weitergebbar), nie das von Oracle. `tools/spielkern.js` erwartet es entpackt in `../brewbinder-gegner/werkzeug/temurin-21`.
+
+## Lizenz
+
+Brewbinder steht unter der GPL-3.0 (`LICENSE`), weil der Spielkern aus Forge darunter steht.

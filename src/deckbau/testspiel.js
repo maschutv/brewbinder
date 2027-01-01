@@ -2,6 +2,7 @@
 
 const { getappt } = require('./manabasis.js');
 const { istLand } = require('./rollen.js');
+const { anzeigename } = require('../kern/deutsch.js');
 
 const ALLE = 'WUBRG';
 const ZAHL = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10 };
@@ -38,7 +39,7 @@ function manaquelle(text, typ, mana) {
 
 /** Die ausspielbaren Seiten einer Karte. Nur die vordere hat bekannte Werte für Stärke und Widerstandskraft. */
 function seiten(k) {
-  const namen = k.name.split(' // ');
+  const namen = anzeigename(k).split(' // ');
   const typen = k.typ.split(' // ');
   const texte = k.text.split('\n//\n');
   const kosten = k.kosten.split(' // ');
@@ -46,7 +47,7 @@ function seiten(k) {
     const text = texte[i] ?? '';
     const rein = ohneKlammern(text);
     return {
-      name: namen[i] ?? k.name, typ, text, kosten: kosten[i] ?? '', sta: i ? null : k.sta, wid: i ? null : k.wid, loy: i ? null : k.loy,
+      name: namen[i] ?? namen[0], typ, text, kosten: kosten[i] ?? '', sta: i ? null : k.sta, wid: i ? null : k.wid, loy: i ? null : k.loy,
       mana: manaquelle(text, typ, k.mana),
       ritual: /\b(Instant|Sorcery)\b/.test(typ) ? rein.match(/^Add ((?:\{[WUBRGC]\})+)\./m)?.[1].replace(/[{}]/g, '') ?? '' : '',
       getappt: /\bLand\b/.test(typ) && !i ? getappt(k) === 2 : /\benters tapped\.(?!\s*If)/.test(rein),
@@ -56,7 +57,7 @@ function seiten(k) {
   });
 }
 
-const spielkarte = (k) => ({ id: k.id, name: k.name, layout: k.layout, land: istLand(k), seiten: seiten(k) });
+const spielkarte = (k) => ({ id: k.id, name: anzeigename(k), englisch: k.name, layout: k.layout, land: istLand(k), seiten: seiten(k) });
 
 const FARBWORT = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** Die gängigen Artefakt-Tokens; sie stehen immer zur Wahl. */
@@ -130,10 +131,10 @@ function tokens(karten, katalog = []) {
   for (const k of karten) {
     const namen = new Set([k.name, ...k.name.split(' // ')]);
     const bekannt = katalog.filter((t) => (t.von.length ? t.von : t.vielleicht ?? []).some((n) => namen.has(n)));
-    for (const t of bekannt) merke(t, true, k.name);
+    for (const t of bekannt) merke(t, true, anzeigename(k));
     const text = ohneKlammern(k.text);
-    if (!bekannt.length) for (const t of ausText(k)) merke(bebildere(t, katalog), true, k.name);
-    for (const name of Object.keys(FESTE)) if (new RegExp(`\\b${name} tokens?\\b`).test(text)) merke(fest(name), true, k.name);
+    if (!bekannt.length) for (const t of ausText(k)) merke(bebildere(t, katalog), true, anzeigename(k));
+    for (const name of Object.keys(FESTE)) if (new RegExp(`\\b${name} tokens?\\b`).test(text)) merke(fest(name), true, anzeigename(k));
   }
   for (const name of Object.keys(FESTE)) merke(fest(name), false);
   return [...gefunden.values()].sort((a, b) => a.name.localeCompare(b.name));

@@ -200,6 +200,7 @@ input.titel:not([type='checkbox']):is(:hover, :focus) { border-color: var(--mess
 #seite h3 { margin-top: 12px; }
 #seite h2 { font-size: 25px; }
 .regeln { display: grid; gap: 7px; font-size: 14px; }
+details.original { margin: 10px 0; }
 .regeln hr { width: 100%; border: 0; border-top: 1px solid var(--linie); margin: 2px 0; }
 .typzeile { font-weight: 600; font-size: 14px; }
 .werte { font: 600 18px var(--zahl); text-align: right; }
@@ -544,8 +545,32 @@ dialog .sicherungen li + li { border-top: 1px solid var(--linie); }
 .angaben > button.haupt { align-self: end; }
 .druckgitter[hidden], .druckgitter > [hidden] { display: none; }
 .druckfilter { width: 100%; margin: 4px 0 10px; }
-.forgehilfe ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
-.forgehilfe p[hidden] { display: none; }
+/* Gegen den Computer spielen: die Plätze am Tisch */
+.spieltisch { display: grid; gap: 18px; grid-template-columns: 5fr 4fr; height: max(420px, calc(100vh - 240px)); }
+.spieltisch[data-gegner='2'] { grid-template-rows: 1fr 1fr; }
+.spieltisch[data-gegner='3'] { grid-template-rows: 1fr 1fr 1fr; }
+.platz { position: relative; display: flex; align-items: flex-end; min-height: 0; overflow: hidden; border: 1px solid var(--messing-tief); border-radius: 14px; background: var(--flaeche2); box-shadow: var(--schatten); transition: border-color 0.18s; }
+.platz:first-child { grid-row: 1 / -1; }
+.platz:hover { border-color: var(--messing); }
+.platz > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.platz::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 15%, #070c0eb8 65%, #070c0ef0); pointer-events: none; }
+.platz .text { position: relative; z-index: 1; width: 100%; padding: 18px 22px; }
+.platz .wer { color: var(--messing); font-size: 13px; font-weight: 600; }
+.platz h2 { overflow: hidden; font-size: 27px; text-overflow: ellipsis; white-space: nowrap; }
+.platz p { margin: 2px 0 12px; }
+.spieltisch:is([data-gegner='2'], [data-gegner='3']) .platz:not(:first-child) .text { padding: 12px 16px; }
+.spieltisch:is([data-gegner='2'], [data-gegner='3']) .platz:not(:first-child) h2 { font-size: 20px; }
+.spieltisch[data-gegner='3'] .platz:not(:first-child) p { margin-bottom: 8px; }
+.spielstart { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+.spielstart p { margin-right: auto; }
+.spieltisch + .warn { margin-top: 12px; }
+.deckwahl { height: 62vh; margin-top: 14px; overflow-y: auto; }
+.deckwahl h3 { margin: 14px 0 10px; }
+.deckwahl .gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 12px; }
+.deckwahl .gitter button { display: grid; align-content: start; padding: 0 0 9px; overflow: hidden; text-align: left; white-space: normal; }
+.deckwahl .kunst { aspect-ratio: 16 / 9; margin-bottom: 7px; background: var(--flaeche2); }
+.deckwahl .kunst img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.deckwahl strong, .deckwahl small { padding: 0 11px; line-height: 1.3; }
 .exemplarkopf { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
 .exemplarbild img { width: 100%; aspect-ratio: 63 / 88; border-radius: 11px; display: block; }
 .exemplar { display: grid; gap: 18px; }

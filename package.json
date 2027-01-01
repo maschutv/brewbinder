@@ -1,12 +1,12 @@
 {
   "name": "brewbinder",
   "productName": "Brewbinder",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Magic-Sammlung mit Bildern, Deckverwaltung und Deckbauer",
   "main": "main.js",
   "private": true,
   "author": "Privates Projekt",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
@@ -20,13 +20,24 @@
       "main.js",
       "preload.js",
       "preload-stream.js",
+      "preload-spiel.js",
       "src/**/*",
       "ui/**/*",
       "build/icon.ico",
       "package.json"
     ],
     "extraResources": [
-      "neues.json"
+      "neues.json",
+      {
+        "from": "spielkern",
+        "to": "spielkern"
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      }
     ],
     "asar": true,
     "directories": {

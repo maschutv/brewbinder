@@ -14,7 +14,9 @@ const { leseText, alsText, deckAusDatei, dekodiere, dateiname } = require('../sr
 const { passtZusammen, darfAnfuehren } = require('../src/kern/kommandeur.js');
 const { oberflaechenDatei, bildQuelle, erlaubterLink } = require('../src/kern/adressen.js');
 const { FORMATE } = require('../src/kern/formate.js');
-const { sammleDeutsch, verdichteDeutsch, ergaenzeDeutsch, liesDeutsch } = require('../src/kern/deutsch.js');
+const { sammleDeutsch, verdichteDeutsch, ergaenzeDeutsch, liesDeutsch, deutscherName } = require('../src/kern/deutsch.js');
+const { typzeileDeutsch } = require('../src/kern/typzeile.js');
+const { kurzeId, langeId, liesDruckbilder } = require('../src/kern/druckbilder.js');
 const { slug } = require('../src/kern/quellen.js');
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -173,8 +175,7 @@ test('Interne Adressen: keine Ausbrüche aus dem Ordner, nur bekannte Bildquelle
   for (const boese of ['karte://bild/grid/front/../../x', 'karte://bild/riesig/front/' + uuid(1), 'karte://symbol/../x', 'karte://anders/x']) assert.equal(bildQuelle(boese), null, boese);
   assert.equal(erlaubterLink('https://www.cardmarket.com/de/Magic'), true);
   assert.equal(erlaubterLink('https://www.cardmarket.com.boese.example/'), false);
-  assert.equal(erlaubterLink('https://github.com/Card-Forge/forge/releases/latest'), true);
-  assert.equal(erlaubterLink('https://github.com/Card-Forge/anderes'), false);
+  assert.equal(erlaubterLink('https://github.com/Card-Forge/forge'), false);
   assert.equal(erlaubterLink('file:///c:/windows'), false);
 });
 
@@ -438,15 +439,44 @@ test('Suche und Decklisten verstehen deutsche Namen, Englisch geht vor', async (
   assert.equal(leseText('2 Wald', bank).karten[0].karte, uuid(1002));
 });
 
+test('Typzeilen auf Deutsch', () => {
+  assert.equal(typzeileDeutsch('Legendary Creature — Elf Noble'), 'Legendäre Kreatur — Elf, Adliger');
+  assert.equal(typzeileDeutsch('Legendary Artifact'), 'Legendäres Artefakt');
+  assert.equal(typzeileDeutsch('Enchantment Creature — God // Instant'), 'Verzauberungskreatur — Gott // Spontanzauber');
+  assert.equal(typzeileDeutsch('Basic Snow Land — Forest'), 'Verschneites Standardland — Wald');
+  assert.equal(typzeileDeutsch('Creature — Wurzel'), 'Kreatur — Wurzel', 'Unbekanntes bleibt stehen');
+});
+
+test('Deutsche Anzeigenamen: zweiteilige Karten ohne Lücken', () => {
+  assert.equal(deutscherName('Lightning Bolt', ['Blitzschlag', 'Alt']), 'Blitzschlag');
+  assert.equal(deutscherName('Shivan Dragon', []), 'Shivan Dragon');
+  assert.equal(deutscherName('Adventurous Eater // Have a Bite', ['Abenteuerlustiger Gourmet // ']), 'Abenteuerlustiger Gourmet // Have a Bite');
+  assert.equal(deutscherName('Feral Deathgorger // Dusk Sight', ['Feral Deathgorger // Dämmersicht', 'Wilder Todesfresser // Dämmersicht']), 'Wilder Todesfresser // Dämmersicht');
+});
+
+test('Deutsche Kartenbilder: dieselbe Ausgabe, sonst ein Musterdruck, Ausschnitte bleiben', () => {
+  assert.equal(langeId(kurzeId(uuid(7))), uuid(7));
+  const bank = new Kartenbank('gibt-es-nicht');
+  bank.karten = [{ id: 'a', druck: uuid(1) }, { id: 'b', druck: uuid(2) }];
+  for (const d of [[uuid(1), 'a', 'khm', '1', 'common', 1, 1, 1, '2021-01-01', 0, 1], [uuid(2), 'b', 'sld', '9', 'rare', 1, 1, 1, '2022-01-01', 0, 1], [uuid(3), 'b', 'm21', '300', 'rare', 1, 1, 1, '2020-07-01', 0, 1], [uuid(4), 'b', 'm21', '12', 'rare', 1, 1, 1, '2020-07-01', 0, 1]]) bank.druckAufnehmen(d);
+  const bild = bank.deutscheBilder({ khm: { 1: kurzeId(uuid(11)) }, m21: { 12: kurzeId(uuid(14)), 300: kurzeId(uuid(13)) } });
+  assert.deepEqual([...bild], [[uuid(1), uuid(11)], [uuid(3), uuid(13)], [uuid(4), uuid(14)]]);
+  assert.deepEqual(bank.karten.map((k) => k.muster), [undefined, uuid(4)]);
+  assert.ok(bildQuelle(`karte://bild/grid/front/${uuid(1)}`, bild).quelle.includes(uuid(11)));
+  assert.ok(bildQuelle(`karte://bild/art/front/${uuid(1)}`, bild).quelle.includes(uuid(1)));
+  assert.ok(bildQuelle(`karte://bild/grid/front/${uuid(2)}`, bild).quelle.includes(uuid(2)));
+});
+
 test('Neuere deutsche Karten werden seitenweise ergänzt', async () => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'mtg-test-'));
   const adressen = [];
   const n = await ergaenzeDeutsch(ordner, async (url) => {
     adressen.push(url);
     const nr = adressen.length;
-    return { data: [{ oracle_id: `neu${nr}`, name: 'New', printed_name: `Neu ${nr}`, released_at: '2099-01-01' }], has_more: nr === 1, next_page: 'https://api.scryfall.com/seite2' };
+    return { data: [{ oracle_id: `neu${nr}`, id: uuid(50 + nr), set: 'neu', collector_number: String(nr), image_status: nr === 1 ? 'lowres' : 'placeholder', name: 'New', printed_name: `Neu ${nr}`, released_at: '2099-01-01' }], has_more: nr === 1, next_page: 'https://api.scryfall.com/seite2' };
   });
   assert.equal(n, 2);
   assert.equal(adressen[1], 'https://api.scryfall.com/seite2');
   assert.deepEqual(liesDeutsch(ordner).karten.neu2[0], ['Neu 2']);
+  assert.deepEqual(liesDruckbilder(ordner).neu, { 1: kurzeId(uuid(51)) }, 'nur echte Bilder zählen');
 });

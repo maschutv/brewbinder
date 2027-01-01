@@ -1,7 +1,7 @@
 // Die Arbeitsfläche für ein Deck. Wird für gespeicherte Decks und für frische Entwürfe aus dem Deckbauer benutzt.
 
 import { tr, GEBIET } from './sprache.js';
-import { mtg, h, setze, euro, zahl, prozent, kartenbild, mana, regeltext, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige, dialog } from './basis.js';
+import { mtg, h, setze, zweitzeile, euro, zahl, prozent, kartenbild, mana, regeltext, symbol, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, warteAnzeige, mehrzahl, bestaetige, dialog } from './basis.js';
 import { zustand, deckEintraege, GRUPPEN, gruppe } from './zustand.js';
 import { zeigeDetail } from './detail.js';
 import { oeffneAusgabewechsel } from './druckwahl.js';
@@ -153,7 +153,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
       suche(() => mtg.dienst('suche', text, { format: deck.format, nurSammlung }), (treffer) => {
         setze(liste, ...(treffer.length ? treffer.map((k) => mitVorschau(h('button', { class: 'zeile', onclick: async () => {
           if (await fuegeEin(k.karte)) melde(tr`${k.name} hinzugefügt.`, 'gut');
-        } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ)), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
+        } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, zweitzeile(k))), h('span', { class: 'hat' }, k.besitz === null ? '' : k.besitz ? `${k.besitz}×` : euro(k.preis))), k.druck)) : [h('p', { class: 'leise' }, nurSammlung ? tr('Nicht in deiner Sammlung. Haken entfernen, um alle Karten zu durchsuchen.') : tr('Keine legale Karte gefunden.'))]));
         liste.hidden = !el.contains(document.activeElement);
       });
     };
@@ -213,7 +213,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
         ? [h('strong', {}, tr('Noch nicht spielbereit')), h('ul', {}, fehler.slice(0, 8).map((f) => h('li', {}, f)), fehler.length > 8 && h('li', {}, tr`und ${fehler.length - 8} weitere`))]
         : legal && h('strong', {}, `Legal in ${zustand.format(deck.format).name}`),
       fehlend.length > 0 && h('p', {}, tr`${mehrzahl(fehlend.reduce((s, k) => s + k.fehlt, 0), tr('Karte fehlt'), tr('Karten fehlen'))} in deiner Sammlung, zusammen ca. ${euro(kosten)}. `, h('button', { class: 'link', onclick: () => versuche(async () => {
-        await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.name}`).join('\n'));
+        await mtg.kopieren(fehlend.map((k) => `${k.fehlt} ${k.englisch}`).join('\n'));
         melde(tr('Einkaufsliste kopiert. Du kannst sie bei Cardmarket als Wunschliste einfügen.'), 'gut');
       }) }, tr('Einkaufsliste kopieren')))),
       tokenleiste(),
@@ -323,7 +323,7 @@ export function deckFlaeche(deck, { beiAenderung, vorschlaege = null, zusatz = n
     const imDeck = deck.karten.find((x) => x.karte === k.karte && x.zone !== 'vielleicht');
     const { druck } = imDeck ?? k;
     return mitVorschau(h('button', { class: `karte ${imDeck ? '' : 'fremd'}`, 'aria-label': tr`${k.name} ansehen`, onclick: () => { verbergeVorschau(); zeigeDetail(k.karte, { druck }); } },
-      h('span', { class: 'bild' }, kartenbild(druck, k.name)), h('small', { title: k.name }, k.deutsch ?? k.name), !imDeck && h('small', { class: 'warn' }, tr('nicht mehr im Deck'))), druck);
+      h('span', { class: 'bild' }, kartenbild(druck, k.name)), h('small', { title: k.name }, k.name), !imDeck && h('small', { class: 'warn' }, tr('nicht mehr im Deck'))), druck);
   };
   /** Sucht die Combos des aktuellen Stands. Läuft im Hintergrund, damit das Deck sofort da ist. */
   const neuesteKombos = nurLetzte();

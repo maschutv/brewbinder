@@ -27,8 +27,9 @@ function oberflaechenDatei(wurzel, adresse) {
 /**
  * karte://bild/<größe>/<front|back>/<scryfall-id> und karte://symbol/<code>
  * → { quelle, ablage, typ } oder null
+ * tausch: Druck → Druck, dessen Bild stattdessen gezeigt wird (deutsche Fassung); Ausschnitte ohne Schrift bleiben, wie sie sind.
  */
-function bildQuelle(adresse) {
+function bildQuelle(adresse, tausch = null) {
   let url;
   try {
     url = new URL(adresse);
@@ -40,7 +41,8 @@ function bildQuelle(adresse) {
   if (url.host === 'symbol' && teile.length === 1 && /^[A-Z0-9]{1,5}$/.test(teile[0])) {
     return { quelle: `https://svgs.scryfall.io/card-symbols/${teile[0]}.svg`, ablage: path.join('symbole', `${teile[0]}.svg`), typ: 'image/svg+xml' };
   }
-  const [groesse, seite, id] = teile;
+  const [groesse, seite, gefragt] = teile;
+  const id = (groesse !== 'art' && tausch?.get(gefragt)) || gefragt;
   if (url.host !== 'bild' || teile.length !== 3 || !Object.hasOwn(GROESSEN, groesse) || !['front', 'back'].includes(seite) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   const endung = GROESSEN[groesse];
   return { quelle: `https://cards.scryfall.io/${groesse}/${seite}/${id[0]}/${id[1]}/${id}.${endung}`, ablage: path.join(groesse, seite, id.slice(0, 2), `${id}.${endung}`), typ: endung === 'jpg' ? 'image/jpeg' : 'image/webp' };
@@ -50,7 +52,7 @@ function bildQuelle(adresse) {
 function erlaubterLink(adresse) {
   try {
     const url = new URL(adresse);
-    if (url.protocol === 'https:' && url.host === 'github.com') return url.pathname.startsWith('/maschutv/brewbinder/') || url.pathname.startsWith('/Card-Forge/forge/releases');
+    if (url.protocol === 'https:' && url.host === 'github.com') return url.pathname.startsWith('/maschutv/brewbinder/');
     return url.protocol === 'https:' && ['www.cardmarket.com', 'scryfall.com', 'edhrec.com', 'commanderspellbook.com'].includes(url.host);
   } catch {
     return false;

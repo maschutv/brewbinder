@@ -65,8 +65,9 @@ export async function zeigeDetail(id, { druck = null, foil = null, uid = null, w
     bild,
     gezeigt.rueck && h('button', { class: 'breit', onclick: wende }, tr('Karte umdrehen')),
     wechsleArtwork && h('button', { class: 'breit', title: tr('Ändert nur, wie die Karte in diesem Deck aussieht. Besitzen musst du die Ausgabe nicht.'), onclick: wechsleArtwork }, tr('Anderes Artwork fürs Deck')),
-    h('h2', {}, k.name), h('div', { class: 'kosten' }, mana(k.kosten)),
-    h('p', { class: 'typzeile' }, k.typ), h('div', { class: 'regeln' }, regeltext(k.text), (k.sta ?? k.loy) !== null && h('p', { class: 'werte' }, k.sta !== null ? `${k.sta}/${k.wid}` : tr`Loyalität ${k.loy}`)),
+    h('h2', {}, k.name), k.englisch !== k.name && h('small', {}, k.englisch), h('div', { class: 'kosten' }, mana(k.kosten)),
+    h('p', { class: 'typzeile' }, k.typDeutsch ?? k.typ), h('div', { class: 'regeln' }, regeltext(k.textDeutsch ?? k.text), (k.sta ?? k.loy) !== null && h('p', { class: 'werte' }, k.sta !== null ? `${k.sta}/${k.wid}` : tr`Loyalität ${k.loy}`)),
+    k.textDeutsch && h('details', { class: 'original' }, h('summary', {}, tr('Aktueller englischer Regeltext')), h('div', { class: 'regeln' }, regeltext(k.text))),
     passt.el,
     k.kommandeur && h('button', { class: 'haupt breit', onclick: () => zustand.gehe('bauer', { kommandeur: id }) }, tr('Deck um diesen Commander bauen')),
     eigene.length > 0 && !k.typ.split(' // ')[0].includes('Land') && k.legal.some((f) => f.id === 'commander' && f.stand !== 'nein') && h('button', { class: k.kommandeur ? 'breit' : 'haupt breit', title: tr('Sucht unter deinen Commandern den passenden und baut die Karte auf jeden Fall ein.'), onclick: () => waehleKommandeurFuer(id, k.name) }, tr('Deck um diese Karte bauen')),
@@ -79,8 +80,8 @@ export async function zeigeDetail(id, { druck = null, foil = null, uid = null, w
     h('p', {}, tr`Günstigster Druck: ${euro(k.preis)}`, k.rang && h('br'), k.rang && tr`EDHREC-Rang: ${zahl(k.rang)}`, k.rollen.length > 0 && h('br'), k.rollen.length > 0 && tr`Rolle im Deck: ${k.rollen.map((r) => zustand.status.rollen[r]).join(', ')}`, k.gc && [h('br'), tr('Steht auf der Game-Changer-Liste')]),
     h('p', { class: 'formate' }, formate.length ? `Legal in ${formate.map((f) => f.name + (f.stand === 'eingeschraenkt' ? tr(' (eingeschränkt)') : '')).join(', ')}` : tr('In keinem Format legal')),
     h('div', { class: 'knoepfe' },
-      h('button', { onclick: () => versuche(() => mtg.link(`https://www.cardmarket.com/${SPRACHE}/Magic/Products/Search?searchString=${encodeURIComponent(k.name.split(' // ')[0])}`)) }, 'Cardmarket'),
-      h('button', { onclick: () => versuche(() => mtg.link(`https://scryfall.com/search?q=${encodeURIComponent(`!"${k.name}"`)}`)) }, 'Scryfall')),
+      h('button', { onclick: () => versuche(() => mtg.link(`https://www.cardmarket.com/${SPRACHE}/Magic/Products/Search?searchString=${encodeURIComponent(k.englisch.split(' // ')[0])}`)) }, 'Cardmarket'),
+      h('button', { onclick: () => versuche(() => mtg.link(`https://scryfall.com/search?q=${encodeURIComponent(`!"${k.englisch}"`)}`)) }, 'Scryfall')),
   );
   seite.hidden = false;
   seite.scrollTop = 0;

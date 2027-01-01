@@ -1,7 +1,7 @@
 // Karten, Decks und Tokens in Originalgröße drucken oder als PDF speichern: neun Karten je Blatt, mit Schnittmarken.
 
 import { tr } from './sprache.js';
-import { mtg, h, setze, dialog, auswahl, kartenbild, bildAdresse, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, mehrzahl } from './basis.js';
+import { mtg, h, setze, zweitzeile, dialog, auswahl, kartenbild, bildAdresse, melde, versuche, verzoegert, nurLetzte, mitVorschau, verbergeVorschau, mehrzahl } from './basis.js';
 
 const JE_BLATT = 9;
 const PAPIER = { A4: [210, 297], Letter: [215.9, 279.4] };
@@ -126,7 +126,7 @@ export function zeigeDruck({ titel, karten = [], tokens = [], start = 'deck' }) 
         treffer.hidden = true;
         feld.value = '';
         zeichne();
-      } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, k.deutsch ? k.name : k.typ))), k.druck)) : [h('p', { class: 'leise' }, tr('Keine Karte gefunden.'))]));
+      } }, h('span', {}, h('strong', {}, k.deutsch ?? k.name), h('small', {}, zweitzeile(k)))), k.druck)) : [h('p', { class: 'leise' }, tr('Keine Karte gefunden.'))]));
       treffer.hidden = !sucheEl.contains(document.activeElement);
     });
   };

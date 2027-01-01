@@ -29,6 +29,11 @@ https://github.com/maschutv/brewbinder/issues
 ENTFERNEN
 Einfach den ganzen Ordner löschen. Es wird nichts installiert.
 
+LIZENZ
+Brewbinder ist freie Software (GPL-3.0, siehe LICENSE.txt), ohne Garantie. Der
+Computergegner ist eine angepasste Fassung von Forge (GPL-3.0). Quellcode:
+https://github.com/maschutv/brewbinder
+
 ----------------------------------------------------------------------
 
 BREWBINDER – test version
@@ -62,6 +67,11 @@ https://github.com/maschutv/brewbinder/issues
 
 REMOVING
 Just delete the whole folder. Nothing gets installed.
+
+LICENSE
+Brewbinder is free software (GPL-3.0, see LICENSE.txt) without any warranty. The
+computer opponent is a modified version of Forge (GPL-3.0). Source code:
+https://github.com/maschutv/brewbinder
 
 ----------------------------------------------------------------------
 

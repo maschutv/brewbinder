@@ -165,7 +165,7 @@ export function zonenDialog(spiel, zone, { bewege, spiele, zeichne }) {
   const menue = h('div', { class: 'spielmenue', popover: 'auto', role: 'menu' });
   const fuelle = () => {
     const text = suche.value.trim().toLowerCase();
-    const liste = spiel.stand[zone].filter((o) => `${spiel.karte(o).name} ${spiel.seite(o, 0).typ}`.toLowerCase().includes(text));
+    const liste = spiel.stand[zone].filter((o) => `${spiel.karte(o).name} ${spiel.karte(o).englisch ?? ''} ${spiel.seite(o, 0).typ}`.toLowerCase().includes(text));
     // Die Reihenfolge der Bibliothek bleibt geheim; in Friedhof und Exil liegt die neueste Karte vorn.
     const sortiert = inBibliothek ? liste.toSorted((a, b) => spiel.karte(a).name.localeCompare(spiel.karte(b).name)) : liste.toReversed();
     setze(gitter, sortiert.length ? sortiert.map((o) => h('button', { class: 'karte', title: spiel.karte(o).name, onclick: (e) => zeigeMenue(o, e.currentTarget) }, h('span', { class: 'bild' }, bildVon(o)))) : h('p', { class: 'leer' }, tr('Keine Karten')));

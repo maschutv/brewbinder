@@ -1,6 +1,6 @@
 // Gemeinsame Bausteine der Oberfläche. Text gelangt nur über Textknoten in die Seite, nie als HTML.
 
-import { tr, GEBIET } from './sprache.js';
+import { tr, GEBIET, SPRACHE } from './sprache.js';
 
 export const { mtg } = window;
 
@@ -30,7 +30,8 @@ export const prozent = (x) => tr`${Math.round(x * 100)} %`;
 export const mehrzahl = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;
 export const datum = (iso) => new Date(iso).toLocaleDateString(GEBIET, { day: 'numeric', month: 'long', year: 'numeric' });
 
-export const bildAdresse = (druck, groesse = 'grid', seite = 'front') => `karte://bild/${groesse}/${seite}/${druck}`;
+// Die Sprache steht mit in der Adresse, sonst zeigt das Fenster nach dem Umschalten noch die gemerkten Bilder.
+export const bildAdresse = (druck, groesse = 'grid', seite = 'front') => `karte://bild/${groesse}/${seite}/${druck}?${SPRACHE}`;
 
 /** Kartenbild; lässt es sich nicht laden, steht stattdessen der Name da. */
 export function kartenbild(druck, name, { groesse = 'grid', seite = 'front', sofort = false } = {}) {
@@ -38,6 +39,9 @@ export function kartenbild(druck, name, { groesse = 'grid', seite = 'front', sof
   img.addEventListener('error', () => img.replaceWith(h('span', { class: 'bildersatz' }, name)), { once: true });
   return img;
 }
+
+/** Zweite Zeile unter einem Suchtreffer: der Name in der anderen Sprache, sonst der Kartentyp */
+export const zweitzeile = (k) => (k.deutsch ? k.name : k.englisch !== k.name ? k.englisch : k.typDeutsch ?? k.typ);
 
 /** Manakosten wie {2}{W/U} als Symbole. */
 export function mana(kosten) {

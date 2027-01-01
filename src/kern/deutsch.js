@@ -6,6 +6,8 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { hole } = require('./netz.js');
 const { liesJson, schreibeJson } = require('./speicher.js');
+const { sprache } = require('./sprache.js');
+const { kurzeId } = require('./druckbilder.js');
 
 const GRUNDSTOCK = path.join(__dirname, 'deutsch.json.gz');
 const RUECKBLICK_MS = 90 * 864e5; // Deutsche Drucke trägt Scryfall oft erst einige Wochen nach Erscheinen ein.
@@ -39,20 +41,46 @@ function liesDeutsch(ordner) {
   return grund;
 }
 
+/**
+ * Der deutsche Name zum Anzeigen. Bei zweiteiligen Karten fehlt manchmal eine Hälfte oder steht auf Englisch da:
+ * Dann zählt die Fassung mit den meisten deutschen Hälften, Lücken füllt der englische Name.
+ */
+function deutscherName(name, namen) {
+  const englisch = name.split(' // ');
+  if (englisch.length === 1) return namen[0]?.trim() || name;
+  let bester = name;
+  let punkte = 0;
+  for (const n of namen) {
+    const teile = n.split(' // ').map((t) => t.trim());
+    if (teile.length !== englisch.length) continue;
+    const p = teile.filter((t, i) => t && t !== englisch[i]).length;
+    if (p > punkte) [bester, punkte] = [teile.map((t, i) => t || englisch[i]).join(' // '), p];
+  }
+  return bester;
+}
+
+/** So heißt die Karte in der Sprache der App. Für Kauflisten, Links und Dateien gilt immer k.name. */
+const anzeigename = (k) => (sprache() === 'de' ? deutscherName(k.name, k.deutsch?.namen ?? []) : k.name);
+
 /** Holt die deutschen Karten, die seit dem Grundstock erschienen sind. */
 async function ergaenzeDeutsch(ordner, laden = async (url) => (await hole(url)).json()) {
   const { stand } = liesDeutsch(ordner);
   if (!stand) return 0;
   const seit = new Date(Date.parse(stand) - RUECKBLICK_MS).toISOString().slice(0, 10);
   const karten = new Map();
+  const bilder = {};
   let url = `https://api.scryfall.com/cards/search?${new URLSearchParams({ q: `lang:de date>=${seit}`, unique: 'prints', order: 'released' })}`;
   for (let seite = 0; url && seite < MAX_SEITEN; seite++) {
     const d = await laden(url);
-    for (const k of d.data) sammleDeutsch(karten, k);
+    for (const k of d.data) {
+      sammleDeutsch(karten, k);
+      if (['highres_scan', 'lowres'].includes(k.image_status)) (bilder[k.set] ??= {})[k.collector_number] = kurzeId(k.id);
+    }
     url = d.has_more ? d.next_page : null;
   }
   if (karten.size) schreibeJson(path.join(ordner, 'deutsch.json'), verdichteDeutsch(karten));
+  if (Object.keys(bilder).length) schreibeJson(path.join(ordner, 'deutschbilder.json'), bilder);
   return karten.size;
 }
 
-module.exports = { sammleDeutsch, verdichteDeutsch, liesDeutsch, ergaenzeDeutsch };
+module.exports = { sammleDeutsch, verdichteDeutsch, liesDeutsch, ergaenzeDeutsch, deutscherName, anzeigename };

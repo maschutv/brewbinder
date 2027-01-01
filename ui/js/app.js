@@ -7,18 +7,21 @@ import { zeigeSammlung } from './sammlung.js';
 import { zeigeDecks, zeigeDeck } from './decks.js';
 import { zeigeBauer } from './bauer.js';
 import { zeigeSpiel } from './spiel.js';
+import { zeigeGegner } from './gegner.js';
 import { zeigeUeber, zeigeNeues } from './ueber.js';
 import { zeigeSicherungen } from './sicherungen.js';
 import { schliesseDetail } from './detail.js';
 import { stimmung, stimmungFuer } from './stimmung.js';
 
-const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, spiel: zeigeSpiel, bauer: zeigeBauer };
+const ANSICHTEN = { sammlung: zeigeSammlung, decks: zeigeDecks, deck: zeigeDeck, spiel: zeigeSpiel, gegner: zeigeGegner, bauer: zeigeBauer };
 const inhalt = document.getElementById('inhalt');
 
 export function gehe(ziel, ...args) {
   verbergeVorschau();
   schliesseDetail();
-  const bereich = ziel === 'deck' || ziel === 'spiel' ? 'decks' : ziel;
+  if (zustand.ansicht === 'gegner' && ziel !== 'gegner') mtg.gegner('verlassen').catch(() => {});
+  zustand.ansicht = ziel;
+  const bereich = ['deck', 'spiel', 'gegner'].includes(ziel) ? 'decks' : ziel;
   for (const b of document.querySelectorAll('#leiste [data-ziel]')) {
     if (b.dataset.ziel === bereich) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');

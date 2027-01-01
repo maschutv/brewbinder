@@ -9,7 +9,7 @@ const { tr, setzeSprache, WOERTER } = require('../src/kern/sprache.js');
 const WURZEL = path.join(__dirname, '..');
 /** kombotext.js übersetzt selbst und läuft nur in der deutschen App. */
 const OHNE = ['sprache.js', 'kombotext.js'];
-const DATEIEN = ['main.js', ...['src/kern', 'src/deckbau', 'src/dienst', 'src/scan', 'ui/js'].flatMap((o) => fs.readdirSync(path.join(WURZEL, o)).filter((n) => n.endsWith('.js') && !OHNE.includes(n)).map((n) => `${o}/${n}`))];
+const DATEIEN = ['main.js', ...['src/kern', 'src/deckbau', 'src/dienst', 'src/scan', 'src/gegner', 'ui/js'].flatMap((o) => fs.readdirSync(path.join(WURZEL, o)).filter((n) => n.endsWith('.js') && !OHNE.includes(n)).map((n) => `${o}/${n}`))];
 const { en } = WOERTER;
 
 /** Alle Texte einer Quelldatei: { text, mitTr }. Vorlagen werden zu „… {0} …“; Kommentare und reguläre Ausdrücke bleiben außen vor. */

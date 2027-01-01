@@ -17,7 +17,12 @@ contextBridge.exposeInMainWorld('mtg', {
   decksExportieren: () => rufe('decks-exportieren'),
   drucken: (ziel, papier, titel) => rufe('drucken', ziel, papier, titel),
   programm: () => rufe('programm'),
-  forge: (aktion, ...args) => rufe('forge', aktion, ...args),
+  gegner: (aktion, ...args) => rufe('gegner', aktion, ...args),
+  beiGegner: (fn) => {
+    ipcRenderer.on('ereignis', (_e, m) => {
+      if (m.ereignis === 'gegner') fn(m.stand);
+    });
+  },
   sicherungen: (aktion, ...args) => rufe('sicherungen', aktion, ...args),
   handyscan: (aktion, ...args) => rufe('handyscan', aktion, ...args),
   beiHandyscan: (fn) => {

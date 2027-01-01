@@ -11,6 +11,7 @@ const { tr } = require('./sprache.js');
 const path = require('node:path');
 const { liesJson, schreibeJson, sichere } = require('./speicher.js');
 const { format, legalitaet } = require('./formate.js');
+const { anzeigename } = require('./deutsch.js');
 const { darfAnfuehren, passtZusammen, istHintergrund, istPlaneswalker } = require('./kommandeur.js');
 const { istStandardland } = require('../deckbau/rollen.js');
 
@@ -54,13 +55,13 @@ function pruefe(deck, bank) {
     } else {
       if (!kommandeure.length) fehler.push(tr('Es fehlt ein Commander'));
       else if (kommandeure.length > 2) fehler.push(tr('Höchstens zwei Commander'));
-      else if (kommandeure.length === 2 && !passtZusammen(...kommandeure)) fehler.push(tr`${kommandeure[0].name} und ${kommandeure[1].name} dürfen nicht gemeinsam anführen`);
+      else if (kommandeure.length === 2 && !passtZusammen(...kommandeure)) fehler.push(tr`${anzeigename(kommandeure[0])} und ${anzeigename(kommandeure[1])} dürfen nicht gemeinsam anführen`);
       else if (kommandeure.length === 1 && istHintergrund(kommandeure[0])) fehler.push(tr('Ein Hintergrund braucht einen Commander mit „Bestimme einen Hintergrund“'));
-      for (const k of kommandeure) if (!darfAnfuehren(k, deck.format)) fehler.push(tr`${k.name} darf in ${f.name} kein Commander sein`);
+      for (const k of kommandeure) if (!darfAnfuehren(k, deck.format)) fehler.push(tr`${anzeigename(k)} darf in ${f.name} kein Commander sein`);
     }
     if (kommandeure.length) {
       const ident = new Set(kommandeure.flatMap((k) => [...k.ident]));
-      for (const { k } of [...jeZone.haupt, ...jeZone.side]) if ([...k.ident].some((c) => !ident.has(c))) fehler.push(tr`${k.name} passt nicht zur Farbidentität`);
+      for (const { k } of [...jeZone.haupt, ...jeZone.side]) if ([...k.ident].some((c) => !ident.has(c))) fehler.push(tr`${anzeigename(k)} passt nicht zur Farbidentität`);
     }
   } else if (gesamt < f.groesse) fehler.push(tr`${gesamt} von mindestens ${f.groesse} Karten`);
   if (summe('side') > f.side) fehler.push(tr`Sideboard: ${summe('side')} von höchstens ${f.side} Karten`);
@@ -69,9 +70,9 @@ function pruefe(deck, bank) {
   for (const z of ['kommandeur', 'haupt', 'side']) for (const e of jeZone[z]) kopien.set(e.k, (kopien.get(e.k) ?? 0) + e.anzahl);
   for (const [k, n] of kopien) {
     const max = maxKopien(k, deck.format);
-    if (legalitaet(k, deck.format) === 'nein') fehler.push(tr`${k.name} ist in ${f.name} nicht legal`);
-    else if (n > max) fehler.push(tr`${k.name}: ${n} Exemplare, erlaubt ${max}`);
-    if (f.maxMw && k.mw > f.maxMw) fehler.push(tr`${k.name}: Manabetrag über ${f.maxMw}`);
+    if (legalitaet(k, deck.format) === 'nein') fehler.push(tr`${anzeigename(k)} ist in ${f.name} nicht legal`);
+    else if (n > max) fehler.push(tr`${anzeigename(k)}: ${n} Exemplare, erlaubt ${max}`);
+    if (f.maxMw && k.mw > f.maxMw) fehler.push(tr`${anzeigename(k)}: Manabetrag über ${f.maxMw}`);
   }
   return fehler;
 }
